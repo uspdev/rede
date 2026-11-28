@@ -71,11 +71,12 @@
     .sw-unit .sw-chassis { cursor: pointer; transition: box-shadow .15s; }
     .sw-unit .sw-chassis:hover { box-shadow: 0 0 0 2px rgba(13,110,253,.35), 0 2px 4px rgba(0,0,0,.25); }
     .sw-unit.is-cabos .sw-chassis { box-shadow: 0 0 0 3px #0d6efd, 0 2px 8px rgba(13,110,253,.35); }
-    .sw-unit.is-cabos .sw-title span::after { content: " · mostrando patch cords"; font-weight: 400; color: #0d6efd; font-size: 12px; }
-    .sw-ver-cabos .rot-ocultar { display: none; }
-    .sw-unit.is-cabos .sw-ver-cabos { background: #0d6efd; color: #fff; }
-    .sw-unit.is-cabos .sw-ver-cabos .rot-mostrar { display: none; }
-    .sw-unit.is-cabos .sw-ver-cabos .rot-ocultar { display: inline; }
+    .rk-u-pp.is-cabos .pp-panel { box-shadow: 0 0 0 3px #0d6efd, 0 2px 8px rgba(13,110,253,.35); }
+    .rk-u.is-cabos .sw-estado::after { content: "mostrando patch cords"; font-weight: 400; color: #0d6efd; font-size: 12px; }
+    .ver-cabos .rot-ocultar { display: none; }
+    .rk-u.is-cabos .ver-cabos { background: #0d6efd; color: #fff; }
+    .rk-u.is-cabos .ver-cabos .rot-mostrar { display: none; }
+    .rk-u.is-cabos .ver-cabos .rot-ocultar { display: inline; }
     .net-cabos { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 5; overflow: visible; }
     .net-cabos path.halo { fill: none; stroke: rgba(0,0,0,.55); stroke-width: 5; stroke-linecap: round; }
     .net-cabos path.fio  { fill: none; stroke-width: 2.5; stroke-linecap: round; }
@@ -89,6 +90,12 @@
     /* faixa invisível sobre o cabo para o hover */
     .net-cabos path.alvo { fill: none; stroke: transparent; stroke-width: 10; pointer-events: stroke; cursor: help; }
     .net-cabos g.cabo.hover path.fio { stroke-width: 4.5; }
+    /* foco: com o mouse num cabo (ou numa porta conectada), os outros ficam apagados */
+    .net-cabos.foco g.cabo:not(.hover) { opacity: .12; }
+    .net-cabos g.destaque { pointer-events: none; }
+    .net-cabos g.destaque path.fio { stroke-width: 4.5; }
+    .net-cabos g.destaque path.halo { stroke-width: 7.5; }
+    .net-cabos g.cabo { transition: opacity .12s; }
     .net-cabos g.cabo.hover path.halo { stroke-width: 7.5; }
     @keyframes net-draw { to { stroke-dashoffset: 0; } }
 
@@ -297,7 +304,7 @@
                 sw.style.setProperty('--net-cor', getComputedStyle(pp).getPropertyValue('--pp-cor'));
             }
         });
-        if (typeof desenharCabos === 'function' && swCabos !== null) desenharCabos(false);
+        if (typeof desenharCabos === 'function' && (swCabos !== null || ppCabos !== null)) desenharCabos(false);
     }
 
     // ---------- Cabos do switch selecionado ----------
@@ -305,13 +312,118 @@
     const svg = document.createElementNS(SVGNS, 'svg');
     svg.setAttribute('class', 'net-cabos');
     root.appendChild(svg);
-    let swCabos = null; // id do switch selecionado (apenas um)
+    let swCabos = null; // id do switch selecionado (apenas um equipamento por vez)
+    let ppCabos = null; // id do patch panel selecionado
 
+    // Coordenadas relativas ao conteúdo de #net-diagramas (considera a rolagem horizontal)
+    function rel(r) {
+        const base = root.getBoundingClientRect();
+        const dx = root.scrollLeft - base.left, dy = root.scrollTop - base.top;
+        return { left: r.left + dx, right: r.right + dx, top: r.top + dy, bottom: r.bottom + dy, width: r.width, height: r.height };
+    }
     function centro(el) {
         const jack = el.querySelector('.sw-jack, .pp-jack') || el;
-        const r = jack.getBoundingClientRect();
-        const base = root.getBoundingClientRect();
-        return { x: r.left + r.width / 2 - base.left, y: r.top + r.height / 2 - base.top };
+        const r = rel(jack.getBoundingClientRect());
+        return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+    }
+
+    // Linha ortogonal com cantos arredondados passando pelos pontos
+    function caminhoArredondado(pts, raio) {
+        let d = `M${pts[0][0]},${pts[0][1]}`;
+        for (let i = 1; i < pts.length - 1; i++) {
+            const [px, py] = pts[i - 1], [x, y] = pts[i], [nx, ny] = pts[i + 1];
+            const r = Math.min(raio, Math.hypot(x - px, y - py) / 2, Math.hypot(nx - x, ny - y) / 2);
+            const ax = x + Math.sign(px - x) * r, ay = y + Math.sign(py - y) * r;
+            const bx = x + Math.sign(nx - x) * r, by = y + Math.sign(ny - y) * r;
+            d += ` L${ax},${ay} Q${x},${y} ${bx},${by}`;
+        }
+        const u = pts[pts.length - 1];
+        return d + ` L${u[0]},${u[1]}`;
+    }
+
+    /*
+     * Rotas dos patch cords pelo rack, planejadas todas juntas para cruzarem o mínimo:
+     *  - a porta do patch panel define o lado (metade esquerda → canal esquerdo; direita → direito);
+     *  - no vão abaixo do patch panel, o cabo mais perto do canal passa mais em cima;
+     *  - no canal, os cabos dos patch panels de cima ficam por fora e os de baixo por dentro;
+     *  - no vão acima do switch, quem vem por fora no canal passa mais embaixo;
+     *  - sem outro equipamento no meio, o cabo vai direto pelo vão entre os dois.
+     * O espaçamento entre as faixas diminui quando há muitos cabos, para caber nos vãos.
+     */
+    function planejarRotas(itens) {
+        const unidades = [...root.querySelectorAll('.rk-u')].map(u => rel(u.getBoundingClientRect()));
+        const canais = [...root.querySelectorAll('.rk-canal')].map(c => rel(c.getBoundingClientRect()));
+        if (canais.length < 2) return;
+        const vaoAbaixo = r => Math.min(...unidades.filter(u => u.top >= r.bottom - 1).map(u => u.top - r.bottom), 60);
+        const vaoAcima = r => Math.min(...unidades.filter(u => u.bottom <= r.top + 1).map(u => r.top - u.bottom), 60);
+        const passoPara = (espaco, n) => Math.max(1.2, Math.min(4, (espaco - 8) / Math.max(1, n)));
+
+        itens.forEach(it => {
+            it.painel = rel(it.pp.closest('.pp-panel').getBoundingClientRect());
+            it.chassi = rel(it.sw.closest('.sw-chassis').getBoundingClientRect());
+            it.ppAcima = it.painel.top < it.chassi.top;
+            const [cima, baixo] = it.ppAcima ? [it.painel, it.chassi] : [it.chassi, it.painel];
+            it.direto = !unidades.some(u => u.top >= cima.bottom - 1 && u.bottom <= baixo.top + 1);
+            it.esquerda = it.b.x < it.painel.left + it.painel.width / 2;
+            it.canal = it.esquerda ? canais.find(c => c.left < it.painel.left) : canais.find(c => c.left > it.painel.left);
+            it.distCanal = it.esquerda ? it.b.x - it.painel.left : it.painel.right - it.b.x;
+            it.ppKey = it.pp.closest('.rk-u').dataset.pp;
+            it.swKey = it.sw.closest('.rk-u').dataset.dev;
+        });
+
+        const agrupar = (lista, chave) => lista.reduce((g, it) => ((g[chave(it)] = g[chave(it)] || []).push(it), g), {});
+
+        // ---- Cabos diretos (patch panel logo acima/abaixo do switch) ----
+        Object.values(agrupar(itens.filter(it => it.direto), it => it.ppKey + '|' + it.swKey)).forEach(g => {
+            const ref = g[0];
+            const [cima, baixo] = ref.ppAcima ? [ref.painel, ref.chassi] : [ref.chassi, ref.painel];
+            const espaco = baixo.top - cima.bottom;
+            // indo para a direita: quem sai mais à direita passa mais alto; indo para a esquerda, o contrário
+            g.sort((p, q) => {
+                const dp = p.a.x >= p.b.x ? -p.b.x : p.b.x + 1e5;
+                const dq = q.a.x >= q.b.x ? -q.b.x : q.b.x + 1e5;
+                return dp - dq;
+            });
+            const passo = passoPara(espaco, g.length);
+            g.forEach((it, k) => {
+                const y = cima.bottom + 4 + k * passo;
+                it.d = caminhoArredondado([[it.b.x, it.b.y], [it.b.x, y], [it.a.x, y], [it.a.x, it.a.y]], 5);
+            });
+        });
+
+        // ---- Cabos pelo canal lateral ----
+        const peloCanal = itens.filter(it => !it.direto && it.canal);
+        ['esq', 'dir'].forEach(lado => {
+            const doLado = peloCanal.filter(it => it.esquerda === (lado === 'esq'));
+            if (!doLado.length) return;
+            const canal = doLado[0].canal;
+            // faixa no canal: patch panels de cima por fora; no mesmo painel, o mais perto do canal por fora
+            doLado.sort((p, q) => (p.painel.top - q.painel.top) || (p.distCanal - q.distCanal));
+            const passoX = Math.max(1, Math.min(4, (canal.width - 8) / doLado.length));
+            doLado.forEach((it, L) => {
+                it.faixa = L;
+                it.xc = lado === 'esq' ? canal.left + 4 + L * passoX : canal.right - 4 - L * passoX;
+            });
+            // vão do patch panel: o mais perto do canal passa mais em cima
+            Object.values(agrupar(doLado, it => it.ppKey)).forEach(g => {
+                g.sort((p, q) => p.distCanal - q.distCanal);
+                const ref = g[0];
+                const espaco = ref.ppAcima ? vaoAbaixo(ref.painel) : vaoAcima(ref.painel);
+                const passo = passoPara(espaco, g.length);
+                g.forEach((it, k) => { it.yPP = ref.ppAcima ? ref.painel.bottom + 4 + k * passo : ref.painel.top - 4 - k * passo; });
+            });
+            // vão do switch: quem vem por fora no canal passa mais perto do switch
+            Object.values(agrupar(doLado, it => it.swKey)).forEach(g => {
+                g.sort((p, q) => p.faixa - q.faixa);
+                const ref = g[0];
+                const espaco = ref.ppAcima ? vaoAcima(ref.chassi) : vaoAbaixo(ref.chassi);
+                const passo = passoPara(espaco, g.length);
+                g.forEach((it, k) => { it.ySW = ref.ppAcima ? ref.chassi.top - 4 - k * passo : ref.chassi.bottom + 4 + k * passo; });
+            });
+            doLado.forEach(it => {
+                it.d = caminhoArredondado([[it.b.x, it.b.y], [it.b.x, it.yPP], [it.xc, it.yPP], [it.xc, it.ySW], [it.a.x, it.ySW], [it.a.x, it.a.y]], 6);
+            });
+        });
     }
 
     // ---------- Cabo "elástico" no modo conectar ----------
@@ -363,42 +475,65 @@
         if (alvo && alvo.dataset.kind !== selecionada.dataset.kind && !conexaoDe(alvo)) {
             desenharElastico(centro(alvo));
         } else {
-            const base = root.getBoundingClientRect();
-            desenharElastico({ x: e.clientX - base.left, y: e.clientY - base.top });
+            const r = rel({ left: e.clientX, right: e.clientX, top: e.clientY, bottom: e.clientY, width: 0, height: 0 });
+            desenharElastico({ x: r.left, y: r.top });
         }
     });
     root.addEventListener('mouseleave', () => svgTemp.innerHTML = '');
 
     // Mostra (sem alternar) os patch cords de um switch
+    function marcarSelecao() {
+        root.querySelectorAll('.sw-unit').forEach(u => u.classList.toggle('is-cabos', Number(u.dataset.dev) === swCabos));
+        root.querySelectorAll('.rk-u-pp').forEach(u => u.classList.toggle('is-cabos', Number(u.dataset.pp) === ppCabos));
+    }
     function mostrarCabosDe(id) {
         swCabos = id;
-        root.querySelectorAll('.sw-unit').forEach(u => u.classList.toggle('is-cabos', Number(u.dataset.dev) === id));
+        ppCabos = null;
+        marcarSelecao();
         desenharCabos(true);
+    }
+
+    const grupoPorPorta = {}; // 'sw:dev:porta' / 'pp:dev:porta' → <g> do cabo (para o foco)
+
+    function focar(grupo) {
+        svg.classList.toggle('foco', !!grupo);
+        svg.querySelectorAll('g.cabo.hover').forEach(g => g.classList.remove('hover'));
+        svg.querySelectorAll('g.destaque').forEach(g => g.remove());
+        if (!grupo) return;
+        grupo.classList.add('hover');
+        // cópia por cima de todos (sem mover o original, que reiniciaria a animação e os eventos do mouse)
+        const copia = grupo.cloneNode(true);
+        copia.setAttribute('class', 'destaque');
+        copia.querySelectorAll('path.alvo').forEach(p => p.remove());
+        copia.querySelectorAll('path.fio').forEach(p => { p.style.animation = 'none'; p.style.strokeDashoffset = 0; });
+        svg.appendChild(copia);
     }
 
     function desenharCabos(animar) {
         svg.innerHTML = '';
-        if (swCabos === null) return;
-        const lista = conexoes.filter(c => c.sw === swCabos);
+        svg.classList.remove('foco');
+        for (const k in grupoPorPorta) delete grupoPorPorta[k];
+        if (swCabos === null && ppCabos === null) return;
+        const lista = conexoes.filter(c => swCabos !== null ? c.sw === swCabos : c.pp === ppCabos);
         let foraDoRack = 0;
-        lista.forEach((c, i) => {
+        const itens = [];
+        lista.forEach(c => {
             const sw = portaEl('sw', c.sw, c.swPorta);
             const pp = portaEl('pp', c.pp, c.ppPorta);
             if (!sw || !pp) { foraDoRack++; return; }
-            const a = centro(sw), b = centro(pp);
+            itens.push({ c, sw, pp, a: centro(sw), b: centro(pp) });
+        });
+        planejarRotas(itens);
+
+        itens.forEach(({ c, sw, pp, a, b, d: rota }) => {
             // Cor do patch cord: tipo da porta do switch > tipo da porta do patch panel > padrão
             const cor = sw.dataset.tipoCor
                 || (pp.classList.contains('is-linked') ? getComputedStyle(pp).getPropertyValue('--pp-cor').trim() : '')
                 || COR_CABO_PADRAO;
-            // O cabo sai da porta na vertical (para cima nas portas de cima, para baixo nas de baixo),
-            // como um patch cord de verdade, e chega ao patch panel do mesmo jeito.
-            // Patch panel acima do switch (layout padrão): o cabo sobe do switch e entra por baixo no patch panel
-            const ppAcima = b.y < a.y;
-            const saidaSw = ppAcima ? -1 : (sw.classList.contains('bottom') ? 1 : -1);
-            const linhaPP = pp.closest('.pp-row');
-            const saidaPP = ppAcima ? 1 : (linhaPP && linhaPP.previousElementSibling ? 1 : -1);
-            const alcance = Math.min(90, 30 + Math.abs(b.x - a.x) * 0.12 + (i % 5) * 6);
-            const d = `M${a.x},${a.y} C${a.x},${a.y + saidaSw * alcance} ${b.x},${b.y + saidaPP * alcance} ${b.x},${b.y}`;
+            const d = rota || (() => {
+                const ppAcima = b.y < a.y, alc = 40;
+                return `M${a.x},${a.y} C${a.x},${a.y + (ppAcima ? -alc : alc)} ${b.x},${b.y + (ppAcima ? alc : -alc)} ${b.x},${b.y}`;
+            })();
 
             const grupo = document.createElementNS(SVGNS, 'g');
             grupo.setAttribute('class', 'cabo');
@@ -413,19 +548,28 @@
             alvo.setAttribute('d', d);
             alvo.setAttribute('class', 'alvo');
             grupo.append(halo, fio, alvo);
+            [a, b].forEach(p => {
+                const ponto = document.createElementNS(SVGNS, 'circle');
+                ponto.setAttribute('cx', p.x);
+                ponto.setAttribute('cy', p.y);
+                ponto.setAttribute('r', 3.5);
+                ponto.setAttribute('fill', cor);
+                grupo.appendChild(ponto);
+            });
             svg.appendChild(grupo);
+            grupoPorPorta[`sw:${c.sw}:${c.swPorta}`] = grupo;
+            grupoPorPorta[`pp:${c.pp}:${c.ppPorta}`] = grupo;
 
-            // Hover no patch cord: tipo da porta do switch e tipo da porta do patch panel
-            // Hover no patch cord: mostra as caixas das duas portas, cada uma junto da sua porta
+            // Hover no patch cord: destaca este cabo (apaga os outros) e mostra as caixas das duas portas
             alvo.addEventListener('mouseenter', () => {
-                grupo.classList.add('hover');
+                focar(grupo);
                 [sw, pp].forEach(x => x.classList.add('is-hl'));
                 tipNoCabo = true;
                 mostrarTipNaPorta(tip, sw);
                 mostrarTipNaPorta(tip2, pp);
             });
             alvo.addEventListener('mouseleave', () => {
-                grupo.classList.remove('hover');
+                focar(null);
                 [sw, pp].forEach(x => x.classList.remove('is-hl'));
                 tipNoCabo = false;
                 tip.style.opacity = 0;
@@ -434,38 +578,39 @@
             const len = fio.getTotalLength();
             fio.style.setProperty('--len', len);
             if (!animar) fio.style.animation = 'none', fio.style.strokeDashoffset = 0;
-
-            [a, b].forEach(p => {
-                const ponto = document.createElementNS(SVGNS, 'circle');
-                ponto.setAttribute('cx', p.x);
-                ponto.setAttribute('cy', p.y);
-                ponto.setAttribute('r', 3.5);
-                ponto.setAttribute('fill', cor);
-                svg.appendChild(ponto);
-            });
         });
         return { total: lista.length, foraDoRack };
     }
 
     function selecionarSwitch(id) {
         swCabos = (swCabos === id) ? null : id;
-        root.querySelectorAll('.sw-unit').forEach(u =>
-            u.classList.toggle('is-cabos', Number(u.dataset.dev) === swCabos));
+        ppCabos = null;
+        marcarSelecao();
         const r = desenharCabos(true);
         if (r) {
             if (r.total === 0) toastMsg('Este switch não tem portas conectadas a patch panels.', 'info');
             else if (r.foraDoRack) toastMsg(`${r.foraDoRack} conexão(ões) vão para patch panels de outro rack.`, 'info');
         }
     }
+    function selecionarPatchPanel(id) {
+        ppCabos = (ppCabos === id) ? null : id;
+        swCabos = null;
+        marcarSelecao();
+        const r = desenharCabos(true);
+        if (r) {
+            if (r.total === 0) toastMsg('Este patch panel não tem portas conectadas a switches.', 'info');
+            else if (r.foraDoRack) toastMsg(`${r.foraDoRack} conexão(ões) vão para switches de outro rack.`, 'info');
+        }
+    }
 
     let raf = null;
     const redesenhar = () => {
-        if (swCabos === null) return;
+        if (swCabos === null && ppCabos === null) return;
         cancelAnimationFrame(raf);
         raf = requestAnimationFrame(() => desenharCabos(false));
     };
     window.addEventListener('resize', redesenhar);
-    root.querySelectorAll('.sw-wrap, .pp-wrap').forEach(w => w.addEventListener('scroll', redesenhar));
+    root.addEventListener('scroll', redesenhar);
 
     function toastMsg(texto, tipo) {
         toast.textContent = texto;
@@ -516,7 +661,8 @@
             });
             conexoes.push(data.conexao);
             pintar();
-            mostrarCabosDe(Number(sw.dataset.dev));
+            // se o patch panel desta conexão já está selecionado, continua nele; senão mostra os do switch
+            if (ppCabos === Number(pp.dataset.dev)) desenharCabos(true); else mostrarCabosDe(Number(sw.dataset.dev));
             toastMsg(`Conectado: ${sw.dataset.label} porta ${sw.dataset.porta} ↔ ${pp.dataset.label} porta ${pp.dataset.porta}`, 'ok');
         } catch (e) {
             toastMsg(e.message, 'err');
@@ -568,6 +714,8 @@
     root.addEventListener('click', e => {
         const btnCabos = e.target.closest('.sw-ver-cabos');
         if (btnCabos) { selecionarSwitch(Number(btnCabos.dataset.dev)); return; }
+        const btnCabosPP = e.target.closest('.pp-ver-cabos');
+        if (btnCabosPP) { selecionarPatchPanel(Number(btnCabosPP.dataset.pp)); return; }
         const el = e.target.closest('.net-port');
         if (el) { clique(el); return; }
         const chassis = e.target.closest('.sw-chassis');
@@ -624,6 +772,7 @@
         }
         tip.innerHTML = conteudoTip(el);
         tip.style.opacity = 1;
+        focar(grupoPorPorta[`${el.dataset.kind}:${el.dataset.dev}:${el.dataset.porta}`] || null);
     });
     root.addEventListener('mousemove', e => {
         if (tipNoCabo) return; // caixas presas às portas enquanto o mouse está no patch cord
@@ -636,6 +785,7 @@
         tip.style.opacity = 0;
         hl.forEach(x => x.classList.remove('is-hl'));
         hl = [];
+        if (!tipNoCabo) focar(null);
     });
 
     if (toggle) toggle.addEventListener('click', () => setModo(!modo));

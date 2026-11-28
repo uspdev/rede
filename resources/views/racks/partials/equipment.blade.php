@@ -33,15 +33,8 @@
     };
 @endphp
 
+@once
 <style>
-    .sw-wrap { overflow-x: auto; padding-bottom: 4px; }
-    .sw-rack { min-width: 540px; display: flex; flex-direction: column; gap: 14px; }
-
-    .sw-title { font-size: 13px; font-weight: 600; margin-bottom: 4px; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
-    .sw-title a { color: inherit; text-decoration: none; }
-    .sw-title a:hover { text-decoration: underline; }
-    .sw-title small { font-weight: 400; color: #6c757d; }
-
     .sw-chassis {
         display: flex;
         align-items: stretch;
@@ -68,21 +61,25 @@
     }
 
     .sw-brand {
-        flex: 0 0 52px;
-        padding: 6px 6px;
-        border-right: 1px solid rgba(0,0,0,.4);
+        flex: 0 0 auto; max-width: 170px;
+        padding: 6px 8px;
+        border-left: 1px solid rgba(0,0,0,.4);
         display: flex;
         flex-direction: column;
         justify-content: space-between;
         color: #dfe4e8;
     }
-    .sw-model { font: 700 9px/1.1 system-ui, sans-serif; letter-spacing: .02em; word-break: break-word; }
+    .sw-model { font: 700 9px/1.2 system-ui, sans-serif; letter-spacing: .02em; overflow-wrap: anywhere; }
+    .sw-chassis .rk-etiqueta { align-self: center; margin: 0 8px 0 auto; }
+    .sw-chassis .sw-ear:last-child { margin-left: 0; }
+
     .sw-poe { font: 700 7px/1 system-ui, sans-serif; color: #1b1e21; background: #ffc107; border-radius: 2px; padding: 1px 3px; align-self: flex-start; margin-top: 3px; display: inline-block; }
     .sw-leds { display: flex; gap: 6px; margin-top: 6px; }
     .sw-led { display: flex; flex-direction: column; align-items: center; gap: 1px; font: 600 6px/1 system-ui, sans-serif; color: #aab2b9; }
     .sw-led i { width: 5px; height: 5px; border-radius: 50%; background: #2ecc71; box-shadow: 0 0 4px #2ecc71; display: block; }
 
-    .sw-body { padding: 5px 8px; display: flex; flex-direction: column; justify-content: center; gap: 8px; }
+    /* portas centralizadas no espaço livre do chassi */
+    .sw-body { padding: 5px 10px; display: flex; flex-direction: column; justify-content: center; gap: 8px; margin: 0 0 0 calc(var(--rk-inicio, 80px) - 18px); }
     .sw-block { display: flex; gap: 8px; }
     .sw-group { display: grid; grid-template-columns: repeat(6, 17px); grid-template-rows: auto auto; gap: 2px 2px; align-content: start; }
 
@@ -113,50 +110,19 @@
     /* faixa com a cor do tipo da porta do switch (fica entre as duas linhas de portas) */
     .sw-tipo { display: block; width: 100%; height: 3px; border-radius: 1px; }
 </style>
+@endonce
 
-@if($equipamentosDesenho->isEmpty())
-    <div class="text-muted small">Nenhum switch para desenhar.</div>
-@else
-<div class="sw-wrap">
-    <div class="sw-rack">
-        @foreach($equipamentosDesenho as $equipamento)
-            @php
-                $modelo = $equipamento->modeloSwitch;
-                $totalPortas = (int) ($modelo?->qtde_portas ?: 24);
-                $blocos = $layoutPortas($totalPortas, $modelo?->numeracao_portas ?? 'horizontal');
-                $tiposDasPortas = $equipamento->portasSwitch->keyBy('porta');
-            @endphp
-            <div class="sw-unit" data-dev="{{ $equipamento->id }}">
-                <div class="sw-title">
-                    <span>
-                        @can('admin')
-                            <a href="{{ route('equipamentos.show', ['equipamento' => $equipamento]) }}">{{ $equipamento->hostname }}</a>
-                        @else
-                            {{ $equipamento->hostname }}
-                        @endcan
-                    </span>
-                    <small class="d-flex align-items-center gap-2">
-                        {{ $equipamento->ip ?: 'sem IP' }} · {{ $totalPortas }} portas
-                        <button type="button" class="btn btn-outline-primary btn-sm py-0 px-2 sw-ver-cabos" data-dev="{{ $equipamento->id }}"
-                                title="Mostrar os patch cords deste switch até os patch panels">
-                            <i class="fas fa-project-diagram"></i> <span class="rot-mostrar">Patch cords</span><span class="rot-ocultar">Ocultar patch cords</span>
-                        </button>
-                    </small>
-                </div>
+@if(($parte ?? 'unidades') === 'unidades')
+    @foreach($equipamentosDesenho as $equipamento)
+        @php
+            $modelo = $equipamento->modeloSwitch;
+            $totalPortas = (int) ($modelo?->qtde_portas ?: 24);
+            $blocos = $layoutPortas($totalPortas, $modelo?->numeracao_portas ?? 'horizontal');
+            $tiposDasPortas = $equipamento->portasSwitch->keyBy('porta');
+        @endphp
+        <div class="rk-u rk-u-sw sw-unit" data-dev="{{ $equipamento->id }}">
                 <div class="sw-chassis">
                     <div class="sw-ear"><span></span>@if(count($blocos) > 1)<span></span>@endif</div>
-                    <div class="sw-brand">
-                        <div>
-                            <div class="sw-model">{{ $modelo?->fabricante }} {{ $modelo?->nome ?? 'Sem modelo' }}</div>
-                            @if($modelo?->poe)
-                                <span class="sw-poe">PoE</span>
-                            @endif
-                        </div>
-                        <div class="sw-leds">
-                            <span class="sw-led"><i></i>PWR</span>
-                            <span class="sw-led"><i></i>SYS</span>
-                        </div>
-                    </div>
                     <div class="sw-body">
                         @foreach($blocos as $grupos)
                             <div class="sw-block">
@@ -184,24 +150,52 @@
                             </div>
                         @endforeach
                     </div>
+                    @can('admin')
+                        <a class="rk-etiqueta" href="{{ route('equipamentos.show', ['equipamento' => $equipamento]) }}" title="Abrir o switch {{ $equipamento->hostname }}">{{ $equipamento->hostname }}</a>
+                    @else
+                        <span class="rk-etiqueta">{{ $equipamento->hostname }}</span>
+                    @endcan
+                    <div class="sw-brand">
+                        <div>
+                            <div class="sw-model">{{ $modelo?->fabricante }} {{ $modelo?->nome ?? 'Sem modelo' }}</div>
+                            @if($modelo?->poe)
+                                <span class="sw-poe">PoE</span>
+                            @endif
+                        </div>
+                        <div class="sw-leds">
+                            <span class="sw-led"><i></i>PWR</span>
+                            <span class="sw-led"><i></i>SYS</span>
+                        </div>
+                    </div>
                     <div class="sw-ear"><span></span>@if(count($blocos) > 1)<span></span>@endif</div>
                 </div>
+            <div class="rk-info">
+                <strong>Switch {{ $equipamento->hostname }}</strong>
+                <span>{{ $equipamento->ip ?: 'sem IP' }} · {{ $totalPortas }} portas</span>
+                <span class="d-flex align-items-center gap-2">
+                    <button type="button" class="btn btn-outline-primary btn-sm py-0 px-2 sw-ver-cabos ver-cabos" data-dev="{{ $equipamento->id }}"
+                            title="Mostrar os patch cords deste switch até os patch panels">
+                        <i class="fas fa-project-diagram"></i> <span class="rot-mostrar">Patch cords</span><span class="rot-ocultar">Ocultar patch cords</span>
+                    </button>
+                    <span class="sw-estado"></span>
+                </span>
             </div>
+        </div>
+    @endforeach
+@else
+    @if($equipamentosDesenho->isNotEmpty())
+    <div class="net-legend">
+        <span class="net-legend-item">
+            <span class="net-legend-led" style="background: #2ecc71;"></span>Conectada a um patch panel
+        </span>
+        <span class="net-legend-item">
+            <span class="sw-poe" style="margin: 0;">PoE</span>Modelo com PoE
+        </span>
+        @foreach($equipamentosDesenho->flatMap->portasSwitch->pluck('tipo')->filter()->unique('id')->sortBy('nome') as $t)
+            <span class="net-legend-item">
+                <span class="net-swatch" style="background: {{ $t->cor ?: 'transparent' }}; height: 6px;"></span>{{ $t->nome }}@if($t->vlan) (VLAN {{ $t->vlan }})@endif
+            </span>
         @endforeach
     </div>
-</div>
-
-<div class="net-legend">
-    <span class="net-legend-item">
-        <span class="net-legend-led" style="background: #2ecc71;"></span>Conectada a um patch panel
-    </span>
-    <span class="net-legend-item">
-        <span class="sw-poe" style="margin: 0;">PoE</span>Modelo com PoE
-    </span>
-    @foreach($equipamentosDesenho->flatMap->portasSwitch->pluck('tipo')->filter()->unique('id')->sortBy('nome') as $t)
-        <span class="net-legend-item">
-            <span class="net-swatch" style="background: {{ $t->cor ?: 'transparent' }}; height: 6px;"></span>{{ $t->nome }}@if($t->vlan) (VLAN {{ $t->vlan }})@endif
-        </span>
-    @endforeach
-</div>
+    @endif
 @endif

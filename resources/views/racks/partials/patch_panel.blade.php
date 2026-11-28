@@ -45,15 +45,8 @@
     });
 @endphp
 
+@once
 <style>
-    .pp-wrap { overflow-x: auto; padding-bottom: 4px; }
-    .pp-rack { min-width: 540px; display: flex; flex-direction: column; gap: 14px; }
-
-    .pp-title { font-size: 13px; font-weight: 600; margin-bottom: 4px; display: flex; justify-content: space-between; align-items: baseline; }
-    .pp-title a { color: inherit; text-decoration: none; }
-    .pp-title a:hover { text-decoration: underline; }
-    .pp-title small { font-weight: 400; color: #6c757d; }
-
     .pp-panel {
         position: relative;
         display: flex;
@@ -80,7 +73,15 @@
         box-shadow: inset 0 0 1px #000;
     }
 
-    .pp-body { padding: 4px 10px 6px; display: flex; flex-direction: column; gap: 6px; }
+    /* portas centralizadas no painel; etiqueta branca de identificação no lado esquerdo */
+    /* a primeira porta começa no mesmo ponto em todos os equipamentos (--rk-inicio, a partir da borda) */
+    .pp-body { padding: 4px 10px 6px; display: flex; flex-direction: column; gap: 6px; margin: 0 0 0 calc(var(--rk-inicio, 80px) - 18px); }
+    .pp-panel .rk-etiqueta { position: absolute; right: 28px; top: 50%; transform: translateY(-50%); margin: 0; }
+    /* posição sem conector (patch panel "descarregado"): tampa cega */
+    .pp-vazio { display: flex; flex-direction: column; align-items: center; gap: 1px; }
+    .pp-vazio .pp-num { visibility: hidden; }
+    .pp-vazio .pp-tampa { width: 100%; aspect-ratio: 1 / 0.9; border-radius: 2px; background: linear-gradient(180deg, #2a2e32, #1f2226); box-shadow: inset 0 0 0 1px rgba(255,255,255,.06), inset 0 1px 2px rgba(0,0,0,.6); }
+
     .pp-row { display: flex; gap: 10px; }
     .pp-group { display: grid; grid-template-columns: repeat(6, 18px); gap: 3px; }
 
@@ -124,79 +125,93 @@
     .pp-sem-sala { display: inline-flex; align-items: center; justify-content: center; width: 14px; height: 14px; border-radius: 3px; background: #4a5057; border: 1px solid rgba(0,0,0,.35); }
     .pp-port:hover .pp-jack { transform: scale(1.15); }
 </style>
+@endonce
 
-@if($paineis->isEmpty())
-    <div class="text-muted small">Nenhum patch panel para desenhar.</div>
-@else
-<div class="pp-wrap">
-    <div class="pp-rack">
-        @foreach($paineis as $painel)
-            @php
-                $patchPanel = $painel['model'];
-                $totalPortas = (int) $patchPanel->qtde_portas;
-                $linhas = array_chunk(range(1, max($totalPortas, 1)), 24);
-            @endphp
-            <div>
-                <div class="pp-title">
-                    <a href="{{ route('patch-panels.show', ['patchPanel' => $patchPanel]) }}">{{ $patchPanel->nome }}</a>
-                    <small>{{ count($painel['portas']) }}/{{ $totalPortas }} vinculadas a salas/ambientes</small>
+@if(($parte ?? 'unidades') === 'unidades')
+    @foreach($paineis as $painel)
+        @php
+            $patchPanel = $painel['model'];
+            $totalPortas = (int) $patchPanel->qtde_portas;
+            $linhas = array_chunk(range(1, max($totalPortas, 1)), 24);
+        @endphp
+        <div class="rk-u rk-u-pp" data-pp="{{ $patchPanel->id }}">
+            <div class="pp-panel">
+                <div class="pp-ear"><span></span>@if(count($linhas) > 1)<span></span>@endif</div>
+                <a class="rk-etiqueta" href="{{ route('patch-panels.show', ['patchPanel' => $patchPanel]) }}" title="Abrir o patch panel {{ $patchPanel->nome }}">{{ $patchPanel->nome }}</a>
+                <div class="pp-body">
+                    @foreach($linhas as $linha)
+                        @php
+                            // sempre 24 posições por linha, alinhadas com os outros painéis;
+                            // linha incompleta começa pela esquerda (tampas cegas à direita)
+                            $posicoes = array_merge($linha, array_fill(0, 24 - count($linha), null));
+                        @endphp
+                        <div class="pp-row">
+                            @foreach(array_chunk($posicoes, 6) as $grupo)
+                                <div class="pp-group">
+                                    @foreach($grupo as $porta)
+                                        @if($porta === null)
+                                            <div class="pp-vazio" title="Posição sem conector"><span class="pp-num"><i></i>0</span><span class="pp-tampa"></span></div>
+                                            @continue
+                                        @endif
+                                        @php $info = $painel['portas'][$porta] ?? null; @endphp
+                                        <div class="pp-port net-port {{ $info ? 'is-linked' : '' }}"
+                                             @if($info) style="--pp-cor: {{ $info['cor'] }};" @endif
+                                             data-kind="pp"
+                                             data-dev="{{ $patchPanel->id }}"
+                                             data-porta="{{ $porta }}"
+                                             data-label="{{ $patchPanel->nome }}"
+                                             @if($info)
+                                             data-sala-id="{{ $info['sala_id'] }}"
+                                             data-tipo-id="{{ $info['tipo_id'] }}"
+                                             data-tipo-nome="{{ $info['tipo_nome'] ?? '' }}"
+                                             data-comentario="{{ $info['comentario'] }}"
+                                             data-tamanho="{{ $info['tamanho'] }}"
+                                             data-marcada="{{ $info['marcada'] ? 1 : 0 }}"
+                                             @endif
+                                             data-tip="Patch panel {{ $patchPanel->nome }} · porta {{ $porta }} · {{ $info['tip'] ?? 'sem sala/ambiente' }}">
+                                            <span class="pp-num"><i></i>{{ $porta }}</span>
+                                            <span class="pp-jack"></span>
+                                        </div>
+                                    @endforeach
+                                </div>
+                            @endforeach
+                        </div>
+                    @endforeach
                 </div>
-                <div class="pp-panel">
-                    <div class="pp-ear"><span></span>@if(count($linhas) > 1)<span></span>@endif</div>
-                    <div class="pp-body">
-                        @foreach($linhas as $linha)
-                            <div class="pp-row">
-                                @foreach(array_chunk($linha, 6) as $grupo)
-                                    <div class="pp-group">
-                                        @foreach($grupo as $porta)
-                                            @php $info = $painel['portas'][$porta] ?? null; @endphp
-                                            <div class="pp-port net-port {{ $info ? 'is-linked' : '' }}"
-                                                 @if($info) style="--pp-cor: {{ $info['cor'] }};" @endif
-                                                 data-kind="pp"
-                                                 data-dev="{{ $patchPanel->id }}"
-                                                 data-porta="{{ $porta }}"
-                                                 data-label="{{ $patchPanel->nome }}"
-                                                 @if($info)
-                                                 data-sala-id="{{ $info['sala_id'] }}"
-                                                 data-tipo-id="{{ $info['tipo_id'] }}"
-                                                 data-tipo-nome="{{ $info['tipo_nome'] ?? '' }}"
-                                                 data-comentario="{{ $info['comentario'] }}"
-                                                 data-tamanho="{{ $info['tamanho'] }}"
-                                                 data-marcada="{{ $info['marcada'] ? 1 : 0 }}"
-                                                 @endif
-                                                 data-tip="Patch panel {{ $patchPanel->nome }} · porta {{ $porta }} · {{ $info['tip'] ?? 'sem sala/ambiente' }}">
-                                                <span class="pp-num"><i></i>{{ $porta }}</span>
-                                                <span class="pp-jack"></span>
-                                            </div>
-                                        @endforeach
-                                    </div>
-                                @endforeach
-                            </div>
-                        @endforeach
-                    </div>
-                    <div class="pp-ear"><span></span>@if(count($linhas) > 1)<span></span>@endif</div>
-                </div>
+                <div class="pp-ear"><span></span>@if(count($linhas) > 1)<span></span>@endif</div>
             </div>
-        @endforeach
-    </div>
-</div>
-
-<div class="net-legend">
-    @foreach($legendaTipos as $tipo)
-        <span class="net-legend-item">
-            <span class="net-swatch" style="background: {{ $tipo->cor }};"></span>{{ $tipo->nome }}
-        </span>
+            <div class="rk-info">
+                <strong>Patch panel {{ $patchPanel->nome }}</strong>
+                <span>{{ count($painel['portas']) }}/{{ $totalPortas }} vinculadas a salas/ambientes</span>
+                <span class="d-flex align-items-center gap-2">
+                    <button type="button" class="btn btn-outline-primary btn-sm py-0 px-2 pp-ver-cabos ver-cabos" data-pp="{{ $patchPanel->id }}"
+                            title="Mostrar os patch cords deste patch panel até os switches">
+                        <i class="fas fa-project-diagram"></i> <span class="rot-mostrar">Patch cords</span><span class="rot-ocultar">Ocultar patch cords</span>
+                    </button>
+                    <span class="sw-estado"></span>
+                </span>
+            </div>
+        </div>
     @endforeach
-    @if($temVinculoSemTipo || empty($legendaTipos))
+@else
+    @if($paineis->isNotEmpty())
+    <div class="net-legend">
+        @foreach($legendaTipos as $tipo)
+            <span class="net-legend-item">
+                <span class="net-swatch" style="background: {{ $tipo->cor }};"></span>{{ $tipo->nome }}
+            </span>
+        @endforeach
+        @if($temVinculoSemTipo || empty($legendaTipos))
+            <span class="net-legend-item">
+                <span class="net-swatch" style="background: {{ $corPadraoVinculada }};"></span>Vinculada (sem tipo)
+            </span>
+        @endif
         <span class="net-legend-item">
-            <span class="net-swatch" style="background: {{ $corPadraoVinculada }};"></span>Vinculada (sem tipo)
+            <span class="pp-sem-sala">?</span>Sem sala/ambiente
         </span>
+        <span class="net-legend-item">
+            <span class="net-legend-led" style="background: #2ecc71;"></span>Conectada a um switch
+        </span>
+    </div>
     @endif
-    <span class="net-legend-item">
-        <span class="pp-sem-sala">?</span>Sem sala/ambiente
-    </span>
-    <span class="net-legend-item">
-        <span class="net-legend-led" style="background: #2ecc71;"></span>Conectada a um switch
-    </span>
-</div>
 @endif
