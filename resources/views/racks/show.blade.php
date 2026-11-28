@@ -171,13 +171,12 @@
              */
             .rk-wrap { overflow-x: auto; padding: 4px 0 8px; }
             .rk-gabinete {
-                --rk-eq: 880px; --rk-trilho: 20px; --rk-canal: 46px;
-                --rk-inicio: 80px; /* onde começa a primeira porta, medido da borda esquerda do equipamento */
+                --rk-eq: 1080px; --rk-trilho: 20px; --rk-canal: 46px;
+                --rk-inicio: 36px; /* onde começa a primeira porta, medido da borda esquerda do equipamento */
                 zoom: var(--rk-zoom, 1.4); /* tamanho do desenho (controle "Tamanho") */
                 position: relative;
                 width: calc(var(--rk-eq) + 2 * (var(--rk-trilho) + var(--rk-canal)));
                 padding: 18px 0;
-                margin-right: 340px; /* espaço para as informações de cada equipamento */
                 background: #d9dde1;
                 border: 2px solid #30353a; border-radius: 6px;
                 box-shadow: inset 0 0 0 4px #9aa1a8;
@@ -198,14 +197,21 @@
             .rk-u + .rk-u { margin-top: 56px; } /* vão por onde passam os cabos */
             .rk-u > .pp-panel, .rk-u > .sw-chassis { width: 100%; }
             /* entre o último patch panel e o primeiro switch: vão um pouco maior */
-            .rk-separador { height: 64px; }
-
-            .rk-info {
-                position: absolute; left: calc(100% + var(--rk-trilho) + var(--rk-canal) + 18px); top: 50%; transform: translateY(-50%);
-                display: flex; flex-direction: column; gap: 2px; white-space: nowrap; font-size: 12px; color: #6c757d;
+            .rk-separador { height: 56px; }
+            /* faixa clara (como uma tampa com etiqueta) com a legenda dos switches */
+            .rk-legenda {
+                margin-bottom: 56px; padding: 7px 16px;
+                background: linear-gradient(180deg, #fbfcfd, #eef1f4); border: 1px solid #aab1b8; border-radius: 3px;
+                box-shadow: 0 1px 2px rgba(0,0,0,.2);
             }
-            .rk-info strong { color: #212529; font-size: 13px; }
-            .rk-info::before { content: ""; position: absolute; left: -12px; top: 50%; width: 8px; border-top: 1px dashed #adb5bd; }
+            .rk-legenda .net-legend { margin: 0; }
+
+            /* informações dentro do equipamento (espaço livre do painel / bloco de marca do switch) */
+            .rk-info-in { align-self: center; display: flex; flex-direction: column; align-items: flex-end; gap: 4px;
+                          font: 500 11px/1.2 system-ui, sans-serif; color: #c3c9cf; white-space: nowrap; }
+            .rk-btn-cabos { font-size: 11px; line-height: 1.2; padding: 2px 7px; color: #dbe7ff; border: 1px solid #5c86d6; background: rgba(13,110,253,.15); }
+            .rk-btn-cabos:hover { color: #fff; background: rgba(13,110,253,.45); }
+            .rk-u.is-cabos .rk-btn-cabos { color: #fff; background: #0d6efd; border-color: #0d6efd; }
 
             /* Etiqueta branca de identificação colada na frente do equipamento */
             .rk-etiqueta {
@@ -227,6 +233,10 @@
                 </label>
             </div>
             <div class="card-body">
+                {{-- legenda dos patch panels em cima do rack (perto deles) --}}
+                <div class="mb-2">
+                    @include('racks.partials.patch_panel', ['parte' => 'legenda'])
+                </div>
                 <div class="rk-wrap" id="net-diagramas">
                     <div class="rk-gabinete">
                         <div class="rk-canal esq"></div><div class="rk-trilho esq"></div>
@@ -235,15 +245,17 @@
                         @if($rack->patchPanels->isNotEmpty() && $rack->equipamentos->isNotEmpty())
                             <div class="rk-separador"></div>
                         @endif
+                        @if($rack->equipamentos->isNotEmpty())
+                            {{-- legenda dos switches, numa faixa logo antes do primeiro switch --}}
+                            <div class="rk-u rk-legenda">
+                                @include('racks.partials.equipment', ['parte' => 'legenda'])
+                            </div>
+                        @endif
                         @include('racks.partials.equipment', ['parte' => 'unidades'])
                         @if($rack->patchPanels->isEmpty() && $rack->equipamentos->isEmpty())
                             <div class="text-muted small text-center position-relative" style="z-index: 1;">Rack vazio.</div>
                         @endif
                     </div>
-                </div>
-                <div class="d-flex flex-wrap gap-4 mt-2">
-                    @include('racks.partials.patch_panel', ['parte' => 'legenda'])
-                    @include('racks.partials.equipment', ['parte' => 'legenda'])
                 </div>
             </div>
         </div>

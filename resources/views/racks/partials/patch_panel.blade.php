@@ -3,7 +3,7 @@
     $corPadraoVinculada = '#198754';
 
     $tiposPorta = \App\Models\TipoPorta::all()->keyBy('id');
-    $patchPanelsDesenho = $rack->patchPanels()->with('salas.predio')->get();
+    $patchPanelsDesenho = $rack->patchPanels()->with('salas.predio')->withCount('conexoes')->get();
 
     $legendaTipos = [];
     $temVinculoSemTipo = false;
@@ -75,18 +75,20 @@
 
     /* portas centralizadas no painel; etiqueta branca de identificação no lado esquerdo */
     /* a primeira porta começa no mesmo ponto em todos os equipamentos (--rk-inicio, a partir da borda) */
-    .pp-body { padding: 4px 10px 6px; display: flex; flex-direction: column; gap: 6px; margin: 0 0 0 calc(var(--rk-inicio, 80px) - 18px); }
-    .pp-panel .rk-etiqueta { position: absolute; right: 28px; top: 50%; transform: translateY(-50%); margin: 0; }
+    .pp-body { padding: 14px 14px; display: flex; flex-direction: column; gap: 12px; margin: 0 0 0 calc(var(--rk-inicio, 80px) - 18px); }
+    .pp-panel .rk-etiqueta { align-self: center; margin: 0 10px; }
+    .pp-panel .rk-info-in { margin-left: auto; }
+    .pp-ear:last-child { margin-left: 0 !important; }
     /* posição sem conector (patch panel "descarregado"): tampa cega */
     .pp-vazio { display: flex; flex-direction: column; align-items: center; gap: 1px; }
     .pp-vazio .pp-num { visibility: hidden; }
     .pp-vazio .pp-tampa { width: 100%; aspect-ratio: 1 / 0.9; border-radius: 2px; background: linear-gradient(180deg, #2a2e32, #1f2226); box-shadow: inset 0 0 0 1px rgba(255,255,255,.06), inset 0 1px 2px rgba(0,0,0,.6); }
 
-    .pp-row { display: flex; gap: 10px; }
-    .pp-group { display: grid; grid-template-columns: repeat(6, 18px); gap: 3px; }
+    .pp-row { display: flex; gap: 14px; }
+    .pp-group { display: grid; grid-template-columns: repeat(6, 26px); gap: 4px; }
 
     .pp-port { display: flex; flex-direction: column; align-items: center; gap: 1px; }
-    .pp-num { font: 600 8px/1 system-ui, sans-serif; color: #cfd4d9; display: flex; align-items: center; gap: 2px; }
+    .pp-num { font: 600 10px/1 system-ui, sans-serif; color: #cfd4d9; display: flex; align-items: center; gap: 2px; }
     .pp-num i { width: 4px; height: 4px; border-radius: 50%; background: #3a3f44; display: inline-block; }
     .pp-jack {
         width: 100%;
@@ -113,7 +115,7 @@
     .pp-port:not(.is-linked) .pp-jack::after,
     .pp-sem-sala {
         content: "?";
-        font: 800 10px/1 system-ui, sans-serif;
+        font: 800 14px/1 system-ui, sans-serif;
         color: #ffc107;
         text-shadow: 0 0 2px #000, 0 0 3px #000;
     }
@@ -137,7 +139,6 @@
         <div class="rk-u rk-u-pp" data-pp="{{ $patchPanel->id }}">
             <div class="pp-panel">
                 <div class="pp-ear"><span></span>@if(count($linhas) > 1)<span></span>@endif</div>
-                <a class="rk-etiqueta" href="{{ route('patch-panels.show', ['patchPanel' => $patchPanel]) }}" title="Abrir o patch panel {{ $patchPanel->nome }}">{{ $patchPanel->nome }}</a>
                 <div class="pp-body">
                     @foreach($linhas as $linha)
                         @php
@@ -178,24 +179,24 @@
                         </div>
                     @endforeach
                 </div>
-                <div class="pp-ear"><span></span>@if(count($linhas) > 1)<span></span>@endif</div>
-            </div>
-            <div class="rk-info">
-                <strong>Patch panel {{ $patchPanel->nome }}</strong>
-                <span>{{ count($painel['portas']) }}/{{ $totalPortas }} vinculadas a salas/ambientes</span>
-                <span class="d-flex align-items-center gap-2">
-                    <button type="button" class="btn btn-outline-primary btn-sm py-0 px-2 pp-ver-cabos ver-cabos" data-pp="{{ $patchPanel->id }}"
+                {{-- informações no espaço livre à direita das portas --}}
+                <div class="rk-info-in">
+                    <span title="Portas com sala/ambiente definida">{{ count($painel['portas']) }}/{{ $totalPortas }} portas localizadas</span>
+                    <span title="Portas com patch cord para um switch">{{ $patchPanel->conexoes_count }}/{{ $totalPortas }} portas conectadas</span>
+                    <button type="button" class="btn btn-sm pp-ver-cabos ver-cabos rk-btn-cabos" data-pp="{{ $patchPanel->id }}"
                             title="Mostrar os patch cords deste patch panel até os switches">
-                        <i class="fas fa-project-diagram"></i> <span class="rot-mostrar">Patch cords</span><span class="rot-ocultar">Ocultar patch cords</span>
+                        <i class="fas fa-project-diagram"></i> <span class="rot-mostrar">Patch cords</span><span class="rot-ocultar">Ocultar</span>
                     </button>
-                    <span class="sw-estado"></span>
-                </span>
+                </div>
+                <a class="rk-etiqueta" href="{{ route('patch-panels.show', ['patchPanel' => $patchPanel]) }}" title="Abrir o patch panel {{ $patchPanel->nome }}">{{ $patchPanel->nome }}</a>
+                <div class="pp-ear"><span></span>@if(count($linhas) > 1)<span></span>@endif</div>
             </div>
         </div>
     @endforeach
 @else
     @if($paineis->isNotEmpty())
-    <div class="net-legend">
+    <div class="net-legend" style="margin-top: 0;">
+        <strong class="small">Patch panels — tipo de porta:</strong>
         @foreach($legendaTipos as $tipo)
             <span class="net-legend-item">
                 <span class="net-swatch" style="background: {{ $tipo->cor }};"></span>{{ $tipo->nome }}
