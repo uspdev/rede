@@ -28,9 +28,9 @@
             PoE
           </label>
         </div>
-        <div class="d-flex justify-content-between">
-          <button type="submit" class="btn btn-success"><i class="fas fa-save"></i> Salvar</button>
+        <div class="d-flex justify-content-end gap-2">
           <a href="/modelo-switches" class="btn btn-secondary">Cancelar</a>
+          <button type="submit" class="btn btn-success"><i class="fas fa-save"></i> Salvar</button>
         </div>
       </div>
     </form>

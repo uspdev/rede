@@ -41,9 +41,9 @@
                 </div>
             </div>
 
-            <div class="mt-3">
-                <button type="submit" class="btn btn-primary">Atualizar Tipo de Porta</button>
+            <div class="d-flex justify-content-end gap-2 mt-3">
                 <a href="{{ route('patch-panels.show', ['patchPanel' => $patchPanel]) }}" class="btn btn-secondary">Cancelar</a>
+                <button type="submit" class="btn btn-primary">Atualizar Tipo de Porta</button>
             </div>
         </form>
     </div>

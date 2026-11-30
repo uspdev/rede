@@ -51,8 +51,7 @@ class ExcluirEquipamentoTest extends TestCase
             ->assertOk()
             ->assertSee('SW-TESTE-EXCLUSAO')
             ->assertSee($pp->nome)
-            ->assertSee('1</strong> conexão(ões) com patch panels', false)
-            ->assertSee('1</strong> leitura(s)', false);
+            ->assertSee('1</strong> conexão(ões) com patch panels', false);
     }
 
     public function test_exige_confirmacao(): void

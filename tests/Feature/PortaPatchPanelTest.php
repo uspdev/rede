@@ -76,7 +76,7 @@ class PortaPatchPanelTest extends TestCase
         [$admin, $pp, $salas] = $this->cenario();
 
         $this->actingAs($admin)->putJson("/patch-panels/{$pp->id}/porta/1", [])
-            ->assertStatus(422)->assertJsonPath('message', 'Escolha a sala.');
+            ->assertStatus(422)->assertJsonPath('message', 'Escolha a sala/ambiente.');
 
         $this->actingAs($admin)->putJson("/patch-panels/{$pp->id}/porta/" . ($pp->qtde_portas + 1), ['sala_id' => $salas[0]->id])
             ->assertStatus(422);

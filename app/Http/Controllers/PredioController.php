@@ -36,7 +36,7 @@ class PredioController extends Controller
     {
         Gate::authorize('admin');
         return view('predios.show', [
-            'predio' => $predio->loadCount(['salas', 'plantas', 'telecomRooms']),
+            'predio' => $predio->loadCount(['salas', 'plantas', 'telecomRooms', 'racks']),
         ]);
     }
 

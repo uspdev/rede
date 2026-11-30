@@ -20,9 +20,12 @@
             <div class="card-body">
                 <div class="secao-titulo">
                     <h2><i class="fas fa-door-closed text-secondary"></i> Telecommunications Rooms <span class="badge bg-secondary">{{ $trs->count() }}</span></h2>
-                    @can('user')
-                        <a href="{{ route('telecom-rooms.create', ['predio_id' => $predio->id]) }}" class="btn btn-success btn-sm"><i class="fas fa-plus"></i> Nova Telecommunications Room</a>
-                    @endcan
+                    <div class="d-flex gap-2">
+                        <a href="{{ route('predios.imprimir-racks', ['predio' => $predio]) }}" target="_blank" class="btn btn-outline-dark btn-sm" title="Folhas de conferência de todos os racks do prédio num documento só"><i class="fas fa-print"></i> Imprimir todos os racks</a>
+                        @can('user')
+                            <a href="{{ route('telecom-rooms.create', ['predio_id' => $predio->id]) }}" class="btn btn-success btn-sm"><i class="fas fa-plus"></i> Nova Telecommunications Room</a>
+                        @endcan
+                    </div>
                 </div>
 
                 @if($trs->isEmpty() && $racksSemTr->isEmpty())

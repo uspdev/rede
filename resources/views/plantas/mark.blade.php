@@ -217,21 +217,19 @@
                     </select>
                 </div>
 
-                <!-- Ações do Formulário principal -->
-                <div style="display: flex; justify-content: space-between; gap: 5px;">
-                    <button type="submit" id="btnSalvar" style="cursor: pointer; padding: 5px 10px; font-size: 12px; background: #0d6efd; color: #fff; border: none; border-radius: 3px;">Salvar Ponto</button>
+                <!-- Ações: remover à esquerda; cancelar e salvar à direita -->
+                <div style="display: flex; align-items: center; gap: 5px;">
+                    <button type="submit" form="deleteForm" id="btnRemover" onclick="return confirm('Desvincular esta marcação da planta?');" style="display: none; cursor: pointer; padding: 5px 10px; font-size: 12px; background: #fff; color: #dc3545; border: 1px solid #dc3545; border-radius: 3px;">Remover marcação</button>
+                    <span style="flex: 1;"></span>
                     <button type="button" onclick="closeForm()" style="cursor: pointer; padding: 5px 10px; font-size: 12px;">Cancelar</button>
+                    <button type="submit" id="btnSalvar" style="cursor: pointer; padding: 5px 10px; font-size: 12px; background: #0d6efd; color: #fff; border: none; border-radius: 3px;">Salvar Ponto</button>
                 </div>
             </form>
 
             <!-- Formulário Separado: Apenas para Ação de Remoção -->
-            <form id="deleteForm" action="" method="POST" style="display: none; margin-top: 8px; border-top: 1px solid #eee; padding-top: 8px;">
+            <form id="deleteForm" action="" method="POST" style="display: none;">
                 @csrf
                 @method('DELETE')
-
-                <button type="submit" onclick="return confirm('Desvincular esta marcação da planta?');" style="width: 100%; background: #dc3545; color: #fff; border: none; padding: 6px; cursor: pointer; border-radius: 3px; font-weight: bold; font-size: 12px;">
-                    Remover Marcação
-                </button>
             </form>
 
         </div>
@@ -640,7 +638,7 @@
 
         // Configura rota de remoção
         deleteForm.action = plantaUnmarkUrlTemplate.replace('__ID__', markerId);
-        deleteForm.style.display = 'block';
+        document.getElementById('btnRemover').style.display = '';
 
         posicionarPopover(event);
     }
@@ -668,7 +666,7 @@
         selectPonto.required = true;
 
         divReadonlyPonto.style.display = 'none';
-        deleteForm.style.display = 'none';
+        document.getElementById('btnRemover').style.display = 'none';
 
         posicionarPopover(event);
     }

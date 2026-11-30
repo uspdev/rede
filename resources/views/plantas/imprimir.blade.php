@@ -1,48 +1,22 @@
 @php
-    $corPadrao = '#ef4444'; // mesma cor usada nas outras telas para ponto sem tipo
-
-    $dadosPontos = $markers->map(fn ($m) => [
-        'id' => $m->id,
-        'x' => (float) $m->x,
-        'y' => (float) $m->y,
-        'nome' => optional(optional($m->patchPanel)->rack)->nome . '-' . optional($m->patchPanel)->nome . '-' . $m->porta,
-        'cor' => optional($m->tipoPorta)->cor ?: $corPadrao,
-        'tipo' => (string) ($m->tipo_porta_id ?? 0),
-        'fs' => (int) ($m->fontsize ?: 12),
-        'pos' => $m->label_position ?: 'right',
-        'dx' => (float) ($m->label_dx ?? 2.2),
-        'dy' => (float) ($m->label_dy ?? -1.6),
-    ])->values();
-
-    $dadosSalas = $salas->map(fn ($s) => [
-        'id' => $s->id,
-        'x' => (float) $s->x,
-        'y' => (float) $s->y,
-        'nome' => $s->nome,
-        'fs' => (int) ($s->fontsize ?: 12),
-    ])->values();
-
-    $tipos = $markers->groupBy(fn ($m) => (string) ($m->tipo_porta_id ?? 0))
-        ->map(fn ($grupo, $id) => [
-            'id' => (string) $id,
-            'nome' => optional($grupo->first()->tipoPorta)->nome ?? 'Não definido',
-            'cor' => optional($grupo->first()->tipoPorta)->cor ?: $corPadrao,
-            'qtde' => $grupo->count(),
-        ])
-        ->sortBy('nome')
-        ->values();
-
-    $urlImagem = route('plantas.show', ['predio' => $planta->predio_id, 'planta' => $planta]);
+    // $itens: uma entrada por planta (dados vindos de PlantaController::dadosImpressao)
+    $varias = count($itens) > 1 || $predio;
+    $temInfra = collect($itens)->contains(fn ($i) => $i['percursos']->isNotEmpty());
+    $semRecorte = collect($itens)->contains(fn ($i) => !$i['planta']->recorteValido());
+    // tipos de porta presentes (para o filtro), juntando todas as plantas
+    $tiposFiltro = collect($itens)->flatMap(fn ($i) => $i['markers'])
+        ->groupBy(fn ($m) => (string) ($m->tipo_porta_id ?? 0))
+        ->map(fn ($g, $id) => ['id' => (string) $id, 'nome' => optional($g->first()->tipoPorta)->nome ?? 'Não definido', 'cor' => optional($g->first()->tipoPorta)->cor ?: '#ef4444'])
+        ->sortBy('nome')->values();
 @endphp
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>{{ $planta->name }} — Impressão</title>
+    <title>{{ $titulo }}</title>
     <style id="estilo-pagina">@page { size: A4 landscape; margin: 10mm; }</style>
     <style>
-        :root { --folha-w: 297mm; --folha-h: 210mm; --margem: 10mm; }
         * { box-sizing: border-box; }
         body { margin: 0; font-family: Arial, Helvetica, sans-serif; color: #1e293b; background: #e2e8f0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 
@@ -62,11 +36,11 @@
         .btn-primario { background: #0d6efd; border-color: #0d6efd; color: #fff; font-weight: bold; }
         .tri { display: inline-block; width: 0; height: 0; border-left: 6px solid transparent; border-right: 6px solid transparent; border-bottom: 11px solid var(--cor); }
 
-        /* ---------- Folhas ---------- */
+        /* ---------- Folhas (tamanho de cada folha vem em variáveis inline: --folha-w/h, --area-h) ---------- */
         .folhas { display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 20px; }
         .folha {
             width: var(--folha-w); height: var(--folha-h);
-            padding: var(--margem); background: #fff;
+            padding: 10mm; background: #fff;
             box-shadow: 0 4px 16px rgba(0,0,0,.12);
             display: flex; flex-direction: column; gap: 4mm;
         }
@@ -87,11 +61,12 @@
         .legenda { display: flex; flex-wrap: wrap; gap: 2mm 6mm; font-size: 8.5pt; align-items: center; }
         .legenda .item { display: inline-flex; align-items: center; gap: 1.5mm; }
         .legenda .pin { width: 3mm; height: 3mm; }
-        .mini-mapa { display: inline-flex; gap: 0.6mm; margin-left: auto; align-items: center; font-size: 7.5pt; color: #64748b; }
-        .mini-mapa span { width: 6mm; height: 2.4mm; border: 0.25mm solid #94a3b8; display: inline-block; }
-        .mini-mapa span.on { background: #0d6efd; border-color: #0d6efd; }
+        .mini-mapa { display: inline-flex; gap: 1.5mm; margin-left: auto; align-items: center; font-size: 7.5pt; color: #64748b; }
+        .mini-mapa .grade { display: grid; gap: 0.4mm; }
+        .mini-mapa .grade span { width: 4mm; height: 2.6mm; border: 0.25mm solid #94a3b8; display: inline-block; }
+        .mini-mapa .grade span.on { background: #0d6efd; border-color: #0d6efd; }
 
-        /* ---------- Tabela ---------- */
+        /* ---------- Tabelas ---------- */
         table { width: 100%; border-collapse: collapse; font-size: 8.5pt; }
         th, td { border: 0.25mm solid #cbd5e1; padding: 1.2mm 2mm; text-align: left; }
         thead th { background: #f1f5f9; }
@@ -134,173 +109,106 @@
                 <option value="A3">A3</option>
             </select>
         </label>
-        <label>Orientação
-            <select id="orientacao">
-                <option value="landscape">Paisagem</option>
-                <option value="portrait">Retrato</option>
-            </select>
-        </label>
-        <label>Dividir planta em
-            <select id="partes">
-                <option value="1">1 página</option>
-                <option value="2">2 páginas</option>
-                <option value="3">3 páginas</option>
-                <option value="4">4 páginas</option>
-            </select>
-        </label>
+        @if($varias)
+            <span style="color: #64748b;" title="Cada planta é dividida automaticamente para ficar legível">Divisão automática por planta</span>
+        @else
+            <label>Orientação
+                <select id="orientacao">
+                    <option value="landscape">Paisagem</option>
+                    <option value="portrait">Retrato</option>
+                </select>
+            </label>
+            <label title="A planta é dividida numa grade de folhas (com 4% de sobreposição entre vizinhas)">Dividir em
+                <select id="colunas">@for($i = 1; $i <= 6; $i++)<option value="{{ $i }}">{{ $i }}</option>@endfor</select>
+                colunas ×
+                <select id="linhas">@for($i = 1; $i <= 6; $i++)<option value="{{ $i }}">{{ $i }}</option>@endfor</select>
+                linhas
+            </label>
+            <button type="button" class="btn" id="btnAuto" title="Escolhe orientação e divisão para manter a planta legível com o menor número de folhas">Automático</button>
+        @endif
+        <span id="infoFolhas" style="color: #64748b;"></span>
+        <label id="opcaoGeral"><input type="checkbox" id="mostrarGeral" checked> Folha de visão geral</label>
         <label>Tamanho das marcações
             <input type="range" id="escala" min="0.4" max="3" step="0.1" value="1">
         </label>
         <label><input type="checkbox" id="mostrarSalas" checked> Salas/Ambientes</label>
-        @unless($planta->recorteValido())
-            <label id="opcaoCortar" title="A planta não tem recorte salvo: corta o espaço em branco em volta do desenho"><input type="checkbox" id="cortarBranco" checked> Cortar espaço em branco</label>
-        @endunless
-        @if($percursos->isNotEmpty())
+        @if($semRecorte)
+            <label id="opcaoCortar" title="Para plantas sem recorte salvo: corta o espaço em branco em volta do desenho"><input type="checkbox" id="cortarBranco" checked> Cortar espaço em branco</label>
+        @endif
+        @if($temInfra)
             <label><input type="checkbox" id="mostrarInfra" checked> Eletrocalhas/canaletas/dutos</label>
         @endif
         <label><input type="checkbox" id="mostrarTabela" checked> Tabela de pontos</label>
     </div>
-    @if($tipos->count() > 1)
+    @if($tiposFiltro->count() > 1)
         <div class="tipos" id="filtroTipos">
-            @foreach($tipos as $tipo)
+            @foreach($tiposFiltro as $tipo)
                 <label><input type="checkbox" value="{{ $tipo['id'] }}" checked>
                     <span class="tri" style="--cor: {{ $tipo['cor'] }}"></span>{{ $tipo['nome'] }}</label>
             @endforeach
         </div>
     @endif
     <div class="acoes">
-        <a class="btn" href="{{ $publicUrl }}">&larr; Voltar</a>
+        <a class="btn" href="{{ $voltarUrl }}">&larr; Voltar</a>
         <button type="button" class="btn btn-primario" onclick="window.print()">🖨 Imprimir / Salvar PDF</button>
     </div>
 </div>
 
 <div class="folhas" id="folhas"></div>
 
-{{--
-    Área invisível com os MESMOS marcadores da tela (mesmos partials/CSS).
-    Na tela, o x/y salvo é o centro do conjunto "ícone + nome"; aqui medimos onde
-    o ícone realmente fica para posicioná-lo igual na impressão.
---}}
-<div id="medicao" aria-hidden="true" style="--escala-marcadores: {{ $planta->escala_marcadores ?? 1 }};">
-    @include('plantas.partials.markers', ['markers' => $markers])
-    @include('salas.partials.markers', ['salas' => $salas])
-</div>
+@if($predio && empty($itens))
+    <p style="text-align: center; color: #64748b;">Este prédio não tem plantas cadastradas.</p>
+@endif
 
-<template id="tpl-infra">
-    <div class="folha tabela">
-        <div class="cabecalho">
-            <div>
-                <h1>{{ $planta->name }} — Infraestrutura</h1>
-                <div class="sub">Prédio: {{ optional($planta->predio)->nome ?? '—' }} · eletrocalhas, canaletas e dutos</div>
-            </div>
-            <div class="dir">Gerado em {{ now()->format('d/m/Y H:i') }}</div>
-        </div>
-        <table>
-            <thead>
-                <tr><th style="width: 14mm;">Nº</th><th style="width: 40mm;">Tipo</th><th>Descrição / comentário</th></tr>
-            </thead>
-            <tbody>
-                @foreach($percursos as $i => $percurso)
-                    @php $t = $percurso->estilo(); @endphp
-                    <tr>
-                        <td><span class="num-infra" style="background: {{ $t['cor'] }};">{{ $i + 1 }}</span></td>
-                        <td>
-                            <span class="linha-infra" style="border-top: {{ max(2, $t['largura']) }}px {{ $t['traco'] ? 'dashed' : 'solid' }} {{ $t['cor'] }};"></span>
-                            {{ $t['nome'] }}
-                        </td>
-                        <td>{{ $percurso->descricao ?: '—' }}</td>
-                    </tr>
-                @endforeach
-            </tbody>
-            <tfoot>
-                <tr>
-                    <td colspan="3">
-                        Total: {{ $percursos->count() }} percurso(s)
-                        @foreach($percursos->groupBy('tipo') as $tipo => $grupo)
-                            · {{ \App\Models\PlantaPercurso::TIPOS[$tipo]['nome'] ?? $tipo }}: {{ $grupo->count() }}
-                        @endforeach
-                    </td>
-                </tr>
-            </tfoot>
-        </table>
-    </div>
-</template>
-
-<template id="tpl-tabela">
-    <div class="folha tabela">
-        <div class="cabecalho">
-            <div>
-                <h1>{{ $planta->name }} — Pontos</h1>
-                <div class="sub">Prédio: {{ optional($planta->predio)->nome ?? '—' }}</div>
-            </div>
-            <div class="dir">Gerado em {{ now()->format('d/m/Y H:i') }}</div>
-        </div>
-        <table>
-            <thead>
-                <tr><th>Ponto (Rack-Patch-Porta)</th><th>Tipo</th><th class="num">Comprimento</th><th>Comentário</th></tr>
-            </thead>
-            <tbody>
-                @forelse($markers->groupBy(fn ($m) => optional($m->sala)->nome ?? 'Sem sala/ambiente definida') as $nomeSala => $pontosDaSala)
-                    @php $salaObj = $pontosDaSala->first()?->sala; @endphp
-                    <tr class="sala-row" data-sala>
-                        <td colspan="4">{{ $nomeSala }}
-                            @if($salaObj && $salaObj->descricao) <small>— {{ $salaObj->descricao }}</small>@endif
-                        </td>
-                    </tr>
-                    @foreach($pontosDaSala as $ponto)
-                        <tr data-tipo="{{ $ponto->tipo_porta_id ?? 0 }}" data-tamanho="{{ $ponto->tamanho ?? 0 }}">
-                            <td><strong>{{ optional(optional($ponto->patchPanel)->rack)->nome }}-{{ optional($ponto->patchPanel)->nome }}-{{ $ponto->porta }}</strong></td>
-                            <td><span class="badge"><span class="tri" style="--cor: {{ optional($ponto->tipoPorta)->cor ?: $corPadrao }}"></span>{{ optional($ponto->tipoPorta)->nome ?? 'Não definido' }}</span></td>
-                            <td class="num">{{ $ponto->tamanho ? number_format($ponto->tamanho, 2, ',', '.') . ' m' : '—' }}</td>
-                            <td>{{ $ponto->comentario ?: '—' }}</td>
-                        </tr>
-                    @endforeach
-                @empty
-                    <tr><td colspan="4">Nenhum ponto visível nesta planta.</td></tr>
-                @endforelse
-            </tbody>
-            <tfoot>
-                <tr>
-                    <td>Total de pontos: <span id="totalPontos">{{ $markers->count() }}</span></td>
-                    <td class="num">Cabeamento:</td>
-                    <td class="num" id="totalCabo">{{ number_format($markers->sum('tamanho'), 2, ',', '.') }} m</td>
-                    <td></td>
-                </tr>
-            </tfoot>
-        </table>
-        <div class="rodape-link">Versão interativa: <a href="{{ $publicUrl }}">{{ $publicUrl }}</a></div>
-    </div>
-</template>
+@foreach($itens as $idx => $item)
+    @include('plantas.partials.impressao-planta', array_merge($item, ['idx' => $idx]))
+@endforeach
 
 <script>
 (function () {
-    const VB = @json($viewBox);           // [minX, minY, largura, altura] do SVG original
-    const ESCALA_PLANTA = @json((float) ($planta->escala_marcadores ?? 1)); // tamanho global das marcações
-    const RECORTE = @json($planta->recorteValido()); // janela visível em % (ou null)
-    const PONTOS = @json($dadosPontos);   // x/y em % da planta (mesmo dado das outras telas)
-    const SALAS = @json($dadosSalas);
-    const TIPOS = @json($tipos);
-    const URL_IMAGEM = @json($urlImagem);
-    const TITULO = @json($planta->name);
-    const PREDIO = @json(optional($planta->predio)->nome ?? '—');
-    const GERADO = @json(now()->format('d/m/Y H:i'));
     const SVGNS = 'http://www.w3.org/2000/svg';
-    const PERCURSOS = @json($percursos->map->paraJs()->values());
     const TIPOS_INFRA = @json(\App\Models\PlantaPercurso::TIPOS);
-    const mostrarInfra = () => !!(document.getElementById('mostrarInfra') || {}).checked;
+    const GERADO = @json(now()->format('d/m/Y H:i'));
+    const NOME_PREDIO = @json($predio?->nome);
+    const VARIAS = @json($varias);
+
+    const PAPEIS = { A4: [297, 210], A3: [420, 297] }; // mm, em paisagem
+    const MARGEM = 10;          // mm
+    const SOBREPOSICAO = 0.04;  // cada folha repete 4% da vizinha, para não cortar marcações na emenda
+    const MM_MARCACAO = 3;      // altura do texto de uma marcação com fonte 12, no papel (mm)
+    // Escala mínima desejada (mm no papel por unidade do SVG). Calibrada pela planta que imprime bem
+    // dividida em 3 folhas A4 (≈ 0,2 mm/unidade); com ela, a planta inteira fica legível.
+    const ESCALA_MINIMA = 0.19;
+    const MAX_DIVISAO = 6;
+
+    const $ = id => document.getElementById(id);
+    const folhas = $('folhas');
+    const marcado = id => !!($(id) || {}).checked;
+
+    function el(tag, attrs, pai) {
+        const e = document.createElementNS(SVGNS, tag);
+        for (const k in attrs) e.setAttribute(k, attrs[k]);
+        if (pai) pai.appendChild(e);
+        return e;
+    }
+
+    // ================= Plantas =================
+    const PLANTAS = [...document.querySelectorAll('.cfg-planta')].map(s => {
+        const c = JSON.parse(s.textContent);
+        return { ...c, ancoras: { ponto: {}, sala: {} }, corteAuto: null, cols: 1, lins: 1, orient: 'landscape' };
+    });
 
     // ---- Posição real dos ícones, medida com o layout da tela ----
-    // Largura de referência: na tela, a planta ocupa a largura da janela (menos margens),
-    // então usamos a largura desta mesma janela.
+    // Largura de referência: na tela, a planta ocupa a largura da janela (menos margens).
     const LARGURA_REF = Math.max(1000, Math.min(document.documentElement.clientWidth, 2560) - 62);
-    const ANCORAS = { ponto: {}, sala: {} };
-    (function medir() {
-        const box = document.getElementById('medicao');
+    PLANTAS.forEach(P => {
+        const box = $('medicao-' + P.idx);
+        if (!box) return;
         // com recorte, a planta inteira aparece ampliada na tela (a área recortada ocupa a largura)
-        const larguraPlanta = RECORTE ? LARGURA_REF * 100 / RECORTE.w : LARGURA_REF;
+        const larguraPlanta = P.recorte ? LARGURA_REF * 100 / P.recorte.w : LARGURA_REF;
         box.style.cssText = `position:absolute; left:-100000px; top:0; visibility:hidden; pointer-events:none;
-            --escala-marcadores:${ESCALA_PLANTA};
-            width:${larguraPlanta}px; height:${larguraPlanta * VB[3] / VB[2]}px;
+            --escala-marcadores:${P.escala};
+            width:${larguraPlanta}px; height:${larguraPlanta * P.vb[3] / P.vb[2]}px;
             font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;`;
         const base = box.getBoundingClientRect();
         box.querySelectorAll('.marker-item').forEach(m => {
@@ -308,27 +216,53 @@
             if (!icone) return;
             const r = icone.getBoundingClientRect();
             const tipo = m.classList.contains('marker-sala') ? 'sala' : 'ponto';
-            ANCORAS[tipo][m.dataset.id] = {
+            P.ancoras[tipo][m.dataset.id] = {
                 x: (r.left + r.width / 2 - base.left) / base.width * 100,
                 y: (r.top + r.height / 2 - base.top) / base.height * 100,
             };
         });
         box.remove();
-    })();
-    const ancora = (tipo, item) => ANCORAS[tipo][item.id] || { x: item.x, y: item.y };
+    });
+    const ancora = (P, tipo, item) => P.ancoras[tipo][item.id] || { x: item.x, y: item.y };
 
-    const PAPEIS = { A4: [297, 210], A3: [420, 297] }; // mm, em paisagem
-    const MARGEM = 10; // mm
-    const SOBREPOSICAO = 0.04; // cada parte repete 4% da vizinha, para não cortar marcações na emenda
+    // Janela a imprimir (em %): recorte salvo, corte automático do espaço em branco, ou planta inteira
+    function janela(P) {
+        if (P.recorte) return P.recorte;
+        return marcado('cortarBranco') ? P.corteAuto : null;
+    }
 
-    const $ = id => document.getElementById(id);
-    const folhas = $('folhas');
+    // Área a imprimir em unidades do SVG
+    function areaImpressao(P) {
+        const [minX, minY, w, h] = P.vb;
+        const J = janela(P);
+        return {
+            x: J ? minX + J.x / 100 * w : minX,
+            y: J ? minY + J.y / 100 * h : minY,
+            w: J ? J.w / 100 * w : w,
+            h: J ? J.h / 100 * h : h,
+        };
+    }
 
-    function el(tag, attrs, pai) {
-        const e = document.createElementNS(SVGNS, tag);
-        for (const k in attrs) e.setAttribute(k, attrs[k]);
-        if (pai) pai.appendChild(e);
-        return e;
+    // Retângulo (em unidades do SVG) da folha [col, lin] numa grade cols × lins, com sobreposição
+    function retanguloFolha(P, col, lin, cols, lins) {
+        const A = areaImpressao(P);
+        const cw = A.w / cols, ch = A.h / lins;
+        const ex = cols > 1 ? cw * SOBREPOSICAO : 0, ey = lins > 1 ? ch * SOBREPOSICAO : 0;
+        const x0 = Math.max(A.x, A.x + col * cw - ex), x1 = Math.min(A.x + A.w, A.x + (col + 1) * cw + ex);
+        const y0 = Math.max(A.y, A.y + lin * ch - ey), y1 = Math.min(A.y + A.h, A.y + (lin + 1) * ch + ey);
+        return { x0, y0, x1, y1, w: x1 - x0, h: y1 - y0 };
+    }
+
+    function tamanhoFolha(orient) {
+        let [fw, fh] = PAPEIS[$('papel').value];
+        if (orient === 'portrait') [fw, fh] = [fh, fw];
+        return { fw, fh };
+    }
+
+    // Área útil da folha para a planta (mm): papel - margens - cabeçalho - legenda
+    function areaUtilMm(orient) {
+        const { fw, fh } = tamanhoFolha(orient);
+        return { w: fw - 2 * MARGEM, h: fh - 2 * MARGEM - 32 };
     }
 
     // Ponto na metade do comprimento de uma polilinha [[x,y],...]
@@ -358,31 +292,25 @@
         return new Set([...box.querySelectorAll('input:checked')].map(i => i.value));
     }
 
-    // Desenha uma parte da planta (fatia horizontal do viewBox) com as marcações
-    function desenharParte(indice, total, escala, mostrarSalas, filtro) {
-        const [minX, minY, w, h] = VB;
-        // área a imprimir: a planta inteira ou só o recorte salvo
-        const J = janela(); // recorte salvo, corte automático do espaço em branco, ou planta inteira
-        const rx = J ? minX + J.x / 100 * w : minX;
-        const ry = J ? minY + J.y / 100 * h : minY;
-        const rw = J ? J.w / 100 * w : w;
-        const rh = J ? J.h / 100 * h : h;
+    // ================= Desenho de um pedaço da planta =================
+    function desenharParte(P, R, orient, opcoes = {}) {
+        const [minX, minY, w, h] = P.vb;
+        const { x0, x1, y0, y1 } = R;
+        const escala = Number($('escala').value);
+        const filtro = tiposVisiveis();
 
-        const larguraParte = rw / total;
-        const extra = total > 1 ? larguraParte * SOBREPOSICAO : 0;
-        const x0 = Math.max(rx, rx + indice * larguraParte - extra);
-        const x1 = Math.min(rx + rw, rx + (indice + 1) * larguraParte + extra);
-        const pw = x1 - x0;
+        const svg = el('svg', { viewBox: `${x0} ${y0} ${R.w} ${R.h}`, preserveAspectRatio: 'xMidYMid meet' });
+        el('image', { href: P.urlImagem, x: minX, y: minY, width: w, height: h, preserveAspectRatio: 'none' }, svg);
 
-        const svg = el('svg', { viewBox: `${x0} ${ry} ${pw} ${rh}`, preserveAspectRatio: 'xMidYMid meet' });
-        el('image', { href: URL_IMAGEM, x: minX, y: minY, width: w, height: h, preserveAspectRatio: 'none' }, svg);
-
-        // tamanho das marcações proporcional à largura impressa (fica legível em qualquer papel/divisão)
-        const unidade = pw * 0.011 * escala * ESCALA_PLANTA;
+        // Marcações com o mesmo tamanho físico em qualquer papel/divisão (~3 mm para fonte 12)
+        const util = areaUtilMm(orient);
+        const mmPorUnidade = Math.min(util.w / R.w, util.h / R.h);
+        const unidade = (MM_MARCACAO / mmPorUnidade) * escala * P.escala * (opcoes.fatorMarcacao || 1);
+        const dentro = (cx, cy, folga) => cx >= x0 - folga && cx <= x1 + folga && cy >= y0 - folga && cy <= y1 + folga;
 
         // Camada de infraestrutura (por baixo das marcações)
-        if (mostrarInfra()) {
-            PERCURSOS.forEach(p => {
+        if (marcado('mostrarInfra')) {
+            P.percursos.forEach(p => {
                 const t = TIPOS_INFRA[p.tipo] || TIPOS_INFRA.canaleta;
                 const pts = p.pontos.map(q => `${minX + q[0] / 100 * w},${minY + q[1] / 100 * h}`).join(' ');
                 const largura = unidade * t.largura * 0.06;
@@ -392,11 +320,11 @@
                 if (t.traco) fio.setAttribute('stroke-dasharray', t.traco.split(' ').map(n => n * largura * 0.45).join(' '));
             });
             // Número de cada percurso no meio do caminho (mesma numeração da tabela)
-            PERCURSOS.forEach((p, idx) => {
+            P.percursos.forEach((p, idx) => {
                 const t = TIPOS_INFRA[p.tipo] || TIPOS_INFRA.canaleta;
                 const pts = p.pontos.map(q => [minX + q[0] / 100 * w, minY + q[1] / 100 * h]);
                 const m = meioDoCaminho(pts);
-                if (!m || m[0] < x0 || m[0] > x1) return;
+                if (!m || !dentro(m[0], m[1], 0)) return;
                 const r = unidade * 0.75;
                 const g = el('g', { transform: `translate(${m[0]},${m[1]})` }, svg);
                 el('circle', { r, fill: t.cor, stroke: '#fff', 'stroke-width': r * 0.22 }, g);
@@ -408,11 +336,11 @@
             });
         }
 
-        if (mostrarSalas) {
-            SALAS.forEach(s => {
-                const a = ancora('sala', s);
+        if (marcado('mostrarSalas')) {
+            P.salas.forEach(s => {
+                const a = ancora(P, 'sala', s);
                 const cx = minX + a.x / 100 * w, cy = minY + a.y / 100 * h;
-                if (cx < x0 - unidade * 10 || cx > x1 + unidade * 10) return;
+                if (!dentro(cx, cy, unidade * 10)) return;
                 const f = unidade * (s.fs / 12) * 1.15;
                 const g = el('g', { transform: `translate(${cx},${cy})` }, svg);
                 el('path', {
@@ -420,6 +348,7 @@
                     transform: `translate(${-f * 0.5},${-f * 0.5}) scale(${f / 24})`,
                     fill: '#2563eb', stroke: '#fff', 'stroke-width': 2,
                 }, g);
+                if (opcoes.semRotulos) return;
                 const t = el('text', {
                     x: f * 0.6, y: f * 0.35, 'font-size': f, 'font-family': 'Arial, sans-serif',
                     'font-weight': 'bold', fill: '#1d4ed8', stroke: '#fff', 'stroke-width': f * 0.22,
@@ -429,11 +358,11 @@
             });
         }
 
-        PONTOS.forEach(p => {
+        P.pontos.forEach(p => {
             if (filtro && !filtro.has(p.tipo)) return;
-            const a = ancora('ponto', p);
+            const a = ancora(P, 'ponto', p);
             const cx = minX + a.x / 100 * w, cy = minY + a.y / 100 * h;
-            if (cx < x0 - unidade * 10 || cx > x1 + unidade * 10) return;
+            if (!dentro(cx, cy, unidade * 10)) return;
             const f = unidade * (p.fs / 12);
             const s = f * 0.62; // "raio" do triângulo
             const g = el('g', { transform: `translate(${cx},${cy})` }, svg);
@@ -441,6 +370,7 @@
                 points: `0,${-s} ${-s * 0.9},${s * 0.75} ${s * 0.9},${s * 0.75}`,
                 fill: p.cor, stroke: '#fff', 'stroke-width': f * 0.12, 'stroke-linejoin': 'round',
             }, g);
+            if (opcoes.semRotulos) return;
 
             let ax = s + f * 0.2, ay = f * 0.35, anchor = 'start';
             if (p.pos === 'livre') {
@@ -463,13 +393,37 @@
             t.textContent = p.nome;
         });
 
+        if (opcoes.grade) desenharGrade(P, svg, opcoes.grade.cols, opcoes.grade.lins);
+
         return svg;
     }
 
-    function legenda(filtro, mostrarSalas, indice, total) {
+    const nomeFolha = (col, lin) => String.fromCharCode(65 + col) + (lin + 1); // A1, B1, ..., A2...
+
+    // Grade com o nome de cada folha, para a folha de visão geral
+    function desenharGrade(P, svg, cols, lins) {
+        const A = areaImpressao(P);
+        const espessura = Math.max(A.w, A.h) * 0.0012;
+        for (let lin = 0; lin < lins; lin++) {
+            for (let col = 0; col < cols; col++) {
+                const x = A.x + col * A.w / cols, y = A.y + lin * A.h / lins;
+                el('rect', { x, y, width: A.w / cols, height: A.h / lins, fill: 'rgba(13,110,253,.04)', stroke: '#0d6efd', 'stroke-width': espessura, 'stroke-dasharray': `${espessura * 6} ${espessura * 4}` }, svg);
+                const f = Math.min(A.w / cols, A.h / lins) * 0.16;
+                const t = el('text', {
+                    x: x + A.w / cols / 2, y: y + A.h / lins / 2 + f * 0.35, 'text-anchor': 'middle',
+                    'font-size': f, 'font-family': 'Arial, sans-serif', 'font-weight': 'bold',
+                    fill: 'rgba(13,110,253,.55)', stroke: '#fff', 'stroke-width': f * 0.08, 'paint-order': 'stroke',
+                }, svg);
+                t.textContent = nomeFolha(col, lin);
+            }
+        }
+    }
+
+    function legenda(P, folha) {
+        const filtro = tiposVisiveis();
         const div = document.createElement('div');
         div.className = 'legenda';
-        TIPOS.forEach(t => {
+        P.tipos.forEach(t => {
             if (filtro && !filtro.has(t.id)) return;
             const s = document.createElement('span');
             s.className = 'item';
@@ -478,8 +432,8 @@
             s.append(`${t.nome} (${t.qtde})`);
             div.appendChild(s);
         });
-        if (mostrarInfra()) {
-            [...new Set(PERCURSOS.map(p => p.tipo))].forEach(tipo => {
+        if (marcado('mostrarInfra')) {
+            [...new Set(P.percursos.map(p => p.tipo))].forEach(tipo => {
                 const t = TIPOS_INFRA[tipo] || TIPOS_INFRA.canaleta;
                 const s = document.createElement('span');
                 s.className = 'item';
@@ -489,39 +443,45 @@
                 div.appendChild(s);
             });
         }
-        if (mostrarSalas && SALAS.length) {
+        if (marcado('mostrarSalas') && P.salas.length) {
             const s = document.createElement('span');
             s.className = 'item';
             s.innerHTML = '<svg class="pin" viewBox="0 0 24 24"><path fill="#2563eb" d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z"/></svg>';
             s.append('Sala/Ambiente');
             div.appendChild(s);
         }
-        if (total > 1) {
+        if (folha && folha.cols * folha.lins > 1) {
             const m = document.createElement('span');
             m.className = 'mini-mapa';
-            m.append('Parte ');
-            for (let i = 0; i < total; i++) {
-                const b = document.createElement('span');
-                if (i === indice) b.className = 'on';
-                m.appendChild(b);
+            m.append(`Folha ${nomeFolha(folha.col, folha.lin)}`);
+            const grade = document.createElement('span');
+            grade.className = 'grade';
+            grade.style.gridTemplateColumns = `repeat(${folha.cols}, auto)`;
+            for (let lin = 0; lin < folha.lins; lin++) {
+                for (let col = 0; col < folha.cols; col++) {
+                    const b = document.createElement('span');
+                    if (col === folha.col && lin === folha.lin) b.className = 'on';
+                    grade.appendChild(b);
+                }
             }
+            m.appendChild(grade);
             div.appendChild(m);
         }
         return div;
     }
 
-    function cabecalho(indice, total) {
+    function cabecalho(titulo, predio, rotulo) {
         const div = document.createElement('div');
         div.className = 'cabecalho';
         const esq = document.createElement('div');
-        const h1 = document.createElement('h1'); h1.textContent = TITULO;
-        const sub = document.createElement('div'); sub.className = 'sub'; sub.textContent = 'Prédio: ' + PREDIO;
+        const h1 = document.createElement('h1'); h1.textContent = titulo;
+        const sub = document.createElement('div'); sub.className = 'sub'; sub.textContent = 'Prédio: ' + predio;
         esq.append(h1, sub);
         const dir = document.createElement('div');
         dir.className = 'dir';
-        if (total > 1) {
+        if (rotulo) {
             const p = document.createElement('div'); p.className = 'parte';
-            p.textContent = `Parte ${indice + 1} de ${total}`;
+            p.textContent = rotulo;
             dir.appendChild(p);
         }
         dir.append('Gerado em ' + GERADO);
@@ -529,9 +489,7 @@
         return div;
     }
 
-    function atualizarTabela(filtro) {
-        const tab = folhas.querySelector('.folha.tabela');
-        if (!tab) return;
+    function atualizarTabela(tab, filtro) {
         let total = 0, cabo = 0;
         let salaAtual = null, salaTemPonto = false;
         const fecharSala = () => { if (salaAtual) salaAtual.style.display = salaTemPonto ? '' : 'none'; };
@@ -543,83 +501,202 @@
             if (ok) { total++; cabo += parseFloat(tr.dataset.tamanho) || 0; salaTemPonto = true; }
         });
         fecharSala();
-        tab.querySelector('#totalPontos').textContent = total;
-        tab.querySelector('#totalCabo').textContent =
-            cabo.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' m';
+        const tp = tab.querySelector('.totalPontos'), tc = tab.querySelector('.totalCabo');
+        if (tp) tp.textContent = total;
+        if (tc) tc.textContent = cabo.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' m';
     }
 
+    // ================= Divisão automática =================
+    function escalaDe(P, cols, lins, orient) {
+        const A = areaImpressao(P), u = areaUtilMm(orient);
+        const tw = A.w / cols * (cols > 1 ? 1 + 2 * SOBREPOSICAO : 1);
+        const th = A.h / lins * (lins > 1 ? 1 + 2 * SOBREPOSICAO : 1);
+        return Math.min(u.w / tw, u.h / th);
+    }
+    function escalaTexto(P) {
+        const e = escalaDe(P, P.cols, P.lins, P.orient) / ESCALA_MINIMA;
+        return e >= 0.95 ? 'boa leitura' : `${Math.round(e * 100)}% do ideal (detalhes pequenos)`;
+    }
+
+    // Menor número de folhas que atinge a escala mínima, testando as duas orientações
+    function sugerirDivisao(P) {
+        let melhor = null;
+        ['landscape', 'portrait'].forEach(orient => {
+            for (let cols = 1; cols <= MAX_DIVISAO; cols++) {
+                for (let lins = 1; lins <= MAX_DIVISAO; lins++) {
+                    const e = escalaDe(P, cols, lins, orient), n = cols * lins;
+                    const ok = e >= ESCALA_MINIMA;
+                    if (!melhor
+                        || (ok && !melhor.ok)
+                        || (ok && melhor.ok && (n < melhor.n || (n === melhor.n && e > melhor.e)))
+                        || (!ok && !melhor.ok && e > melhor.e)) {
+                        melhor = { orient, cols, lins, n, e, ok };
+                    }
+                }
+            }
+        });
+        P.orient = melhor.orient;
+        P.cols = melhor.cols;
+        P.lins = melhor.lins;
+    }
+
+    // Uma planta só: a divisão pode ser ajustada à mão
+    let modoAuto = true;
+    function lerControlesManuais() {
+        if (VARIAS || !PLANTAS[0]) return;
+        PLANTAS[0].orient = $('orientacao').value;
+        PLANTAS[0].cols = Number($('colunas').value);
+        PLANTAS[0].lins = Number($('linhas').value);
+    }
+    function mostrarControlesManuais() {
+        if (VARIAS || !PLANTAS[0]) return;
+        $('orientacao').value = PLANTAS[0].orient;
+        $('colunas').value = PLANTAS[0].cols;
+        $('linhas').value = PLANTAS[0].lins;
+        $('btnAuto').classList.toggle('btn-primario', modoAuto);
+    }
+    function sugerirTodas() {
+        if (!modoAuto) return;
+        PLANTAS.forEach(sugerirDivisao);
+        mostrarControlesManuais();
+    }
+
+    // ================= Montagem das folhas =================
     function render() {
         const papel = $('papel').value;
-        const orient = $('orientacao').value;
-        const total = Number($('partes').value);
-        const escala = Number($('escala').value);
-        const mostrarSalas = $('mostrarSalas').checked;
         const filtro = tiposVisiveis();
-
-        let [fw, fh] = PAPEIS[papel];
-        if (orient === 'portrait') [fw, fh] = [fh, fw];
-        $('estilo-pagina').textContent = `@page { size: ${papel} ${orient}; margin: ${MARGEM}mm; }`;
-        const root = document.documentElement.style;
-        root.setProperty('--folha-w', fw + 'mm');
-        root.setProperty('--folha-h', fh + 'mm');
-        root.setProperty('--area-h', (fh - 2 * MARGEM - 1) + 'mm');
-
+        const paginas = []; // regras @page nomeadas (cada planta pode ter orientação própria)
         folhas.innerHTML = '';
-        for (let i = 0; i < total; i++) {
+
+        const novaFolha = (orient, classe = '') => {
+            const { fw, fh } = tamanhoFolha(orient);
+            const nome = `${papel}-${orient}`;
+            if (!paginas.includes(nome)) paginas.push(nome);
             const folha = document.createElement('div');
-            folha.className = 'folha';
+            folha.className = 'folha' + (classe ? ' ' + classe : '');
+            folha.style.setProperty('--folha-w', fw + 'mm');
+            folha.style.setProperty('--folha-h', fh + 'mm');
+            folha.style.setProperty('--area-h', (fh - 2 * MARGEM - 1) + 'mm');
+            folha.style.page = nome;
+            folhas.appendChild(folha);
+            return folha;
+        };
+        const folhaPlanta = (P, orient, rotulo, R, opcoes, infoFolha) => {
+            const folha = novaFolha(orient);
             const box = document.createElement('div');
             box.className = 'planta-box';
-            box.appendChild(desenharParte(i, total, escala, mostrarSalas, filtro));
-            folha.append(cabecalho(i, total), box, legenda(filtro, mostrarSalas, i, total));
-            folhas.appendChild(folha);
+            box.appendChild(desenharParte(P, R, orient, opcoes));
+            folha.append(cabecalho(P.titulo, P.predio, rotulo), box, legenda(P, infoFolha));
+        };
+
+        // Índice (impressão do prédio inteiro)
+        if (VARIAS && PLANTAS.length) {
+            const folha = novaFolha('portrait', 'tabela');
+            folha.append(cabecalho('Plantas do prédio', NOME_PREDIO || PLANTAS[0].predio, `${PLANTAS.length} planta(s)`));
+            const t = document.createElement('table');
+            t.innerHTML = '<thead><tr><th style="width:12mm">#</th><th>Planta</th><th class="num">Folhas da planta</th><th class="num">Pontos</th></tr></thead><tbody></tbody>';
+            PLANTAS.forEach((P, i) => {
+                const tr = document.createElement('tr');
+                [i + 1, P.titulo, `${P.cols} × ${P.lins} = ${P.cols * P.lins}`, P.pontos.length].forEach((v, k) => {
+                    const td = document.createElement('td');
+                    if (k >= 2) td.className = 'num';
+                    td.textContent = v;
+                    tr.appendChild(td);
+                });
+                t.tBodies[0].appendChild(tr);
+            });
+            folha.appendChild(t);
         }
 
-        const comInfra = mostrarInfra() && PERCURSOS.length;
-        if (comInfra && !$('mostrarTabela').checked) {
-            // só a infraestrutura: folha própria
-            folhas.appendChild($('tpl-infra').content.cloneNode(true));
-        }
+        let totalFolhasPlanta = 0;
+        PLANTAS.forEach(P => {
+            const { cols, lins, orient } = P;
+            const total = cols * lins;
+            const A = areaImpressao(P);
 
-        if ($('mostrarTabela').checked) {
-            folhas.appendChild($('tpl-tabela').content.cloneNode(true));
-            if (comInfra) {
-                // infraestrutura no topo da mesma folha da tabela de pontos (economiza papel)
-                const folhaPontos = folhas.lastElementChild;
-                const infra = $('tpl-infra').content.cloneNode(true).querySelector('.folha');
-                const titulo = document.createElement('h2');
-                titulo.className = 'titulo-secao';
-                titulo.textContent = 'Infraestrutura — eletrocalhas, canaletas e dutos';
-                const tituloPontos = document.createElement('h2');
-                tituloPontos.className = 'titulo-secao';
-                tituloPontos.textContent = 'Pontos de rede';
-                const cab = folhaPontos.querySelector('.cabecalho');
-                cab.querySelector('h1').textContent = `${TITULO} — Infraestrutura e pontos`;
-                cab.after(titulo, infra.querySelector('table'), tituloPontos);
+            // Visão geral com a grade (só quando a planta foi dividida), na orientação que melhor cabe a planta
+            if (total > 1 && marcado('mostrarGeral')) {
+                folhaPlanta(P, A.w >= A.h ? 'landscape' : 'portrait', 'Visão geral — ' + total + ' folhas',
+                    { x0: A.x, y0: A.y, x1: A.x + A.w, y1: A.y + A.h, w: A.w, h: A.h },
+                    { semRotulos: true, fatorMarcacao: 0.8, grade: { cols, lins } });
             }
-            atualizarTabela(filtro);
-        }
+            let n = 0;
+            for (let lin = 0; lin < lins; lin++) {
+                for (let col = 0; col < cols; col++) {
+                    n++;
+                    const rotulo = total > 1 ? `Folha ${nomeFolha(col, lin)} (${n} de ${total})` : '';
+                    folhaPlanta(P, orient, rotulo, retanguloFolha(P, col, lin, cols, lins), {}, { col, lin, cols, lins });
+                }
+            }
+            totalFolhasPlanta += total;
+
+            // Tabelas (pontos e infraestrutura) desta planta
+            const comInfra = marcado('mostrarInfra') && P.percursos.length;
+            const comTabela = marcado('mostrarTabela') && (P.temPontos || !VARIAS);
+            const anexar = (tplId) => {
+                const f = $(tplId).content.cloneNode(true).querySelector('.folha');
+                const nova = novaFolha(orient, 'tabela');
+                nova.replaceChildren(...f.childNodes);
+                return nova;
+            };
+            if (comInfra && !comTabela) anexar('tpl-infra-' + P.idx);
+            if (comTabela) {
+                const folhaPontos = anexar('tpl-tabela-' + P.idx);
+                if (comInfra) {
+                    // infraestrutura no topo da mesma folha da tabela de pontos (economiza papel)
+                    const infra = $('tpl-infra-' + P.idx).content.cloneNode(true).querySelector('.folha');
+                    const titulo = document.createElement('h2');
+                    titulo.className = 'titulo-secao';
+                    titulo.textContent = 'Infraestrutura — eletrocalhas, canaletas e dutos';
+                    const tituloPontos = document.createElement('h2');
+                    tituloPontos.className = 'titulo-secao';
+                    tituloPontos.textContent = 'Pontos de rede';
+                    const cab = folhaPontos.querySelector('.cabecalho');
+                    cab.querySelector('h1').textContent = `${P.titulo} — Infraestrutura e pontos`;
+                    cab.after(titulo, infra.querySelector('table'), tituloPontos);
+                }
+                atualizarTabela(folhaPontos, filtro);
+            }
+        });
+
+        // Regras @page: uma por combinação papel/orientação usada
+        $('estilo-pagina').textContent = paginas.map(nome => {
+            const [p, o] = nome.split('-');
+            return `@page ${nome} { size: ${p} ${o}; margin: ${MARGEM}mm; }`;
+        }).join('\n') + `\n@page { size: ${papel} portrait; margin: ${MARGEM}mm; }`;
+
+        const algumaDividida = PLANTAS.some(P => P.cols * P.lins > 1);
+        $('opcaoGeral').style.display = algumaDividida ? '' : 'none';
+        $('infoFolhas').textContent = VARIAS
+            ? `${totalFolhasPlanta} folha(s) de planta no total`
+            : (PLANTAS[0] ? `${totalFolhasPlanta} folha(s) de planta · escala ≈ ${escalaTexto(PLANTAS[0])}` : '');
     }
 
-    ['papel', 'orientacao', 'partes', 'escala', 'mostrarSalas', 'mostrarTabela', 'mostrarInfra'].filter(id => $(id)).forEach(id =>
+    // ================= Eventos =================
+    ['escala', 'mostrarSalas', 'mostrarTabela', 'mostrarInfra', 'mostrarGeral'].filter(id => $(id)).forEach(id =>
         $(id).addEventListener('input', render));
     const filtroBox = $('filtroTipos');
     if (filtroBox) filtroBox.addEventListener('change', render);
-
-    // Sugestão inicial: plantas muito largas ficam melhores divididas
-    // Sem recorte salvo: corta automaticamente o espaço em branco em volta do desenho
-    let CORTE_AUTO = null;
-    function janela() {
-        if (RECORTE) return RECORTE;
-        return $('cortarBranco') && $('cortarBranco').checked ? CORTE_AUTO : null;
+    $('papel').addEventListener('input', () => { sugerirTodas(); render(); });
+    if ($('cortarBranco')) $('cortarBranco').addEventListener('change', () => { sugerirTodas(); render(); });
+    if (!VARIAS) {
+        // mexer na divisão/orientação desliga o automático
+        ['colunas', 'linhas', 'orientacao'].forEach(id => $(id).addEventListener('input', () => {
+            modoAuto = false;
+            lerControlesManuais();
+            mostrarControlesManuais();
+            render();
+        }));
+        $('btnAuto').addEventListener('click', () => { modoAuto = true; sugerirTodas(); render(); });
     }
 
-    function calcularCorteAuto() {
+    // ================= Corte automático do espaço em branco =================
+    function calcularCorteAuto(P) {
         return new Promise(resolve => {
             const img = new Image();
             img.onload = () => {
                 try {
-                    const W = 1400, H = Math.max(1, Math.round(W * VB[3] / VB[2]));
+                    const W = 1400, H = Math.max(1, Math.round(W * P.vb[3] / P.vb[2]));
                     const c = document.createElement('canvas');
                     c.width = W; c.height = H;
                     const ctx = c.getContext('2d', { willReadFrequently: true });
@@ -641,9 +718,9 @@
                     let b = { x0: x0 / W * 100, y0: y0 / H * 100, x1: (x1 + 1) / W * 100, y1: (y1 + 1) / H * 100 };
                     // inclui as marcações (pontos, salas e percursos) que estiverem fora do desenho
                     const incluir = (x, y) => { b.x0 = Math.min(b.x0, x); b.x1 = Math.max(b.x1, x); b.y0 = Math.min(b.y0, y); b.y1 = Math.max(b.y1, y); };
-                    PONTOS.forEach(p => incluir(p.x, p.y));
-                    SALAS.forEach(p => incluir(p.x, p.y));
-                    PERCURSOS.forEach(p => p.pontos.forEach(q => incluir(q[0], q[1])));
+                    P.pontos.forEach(p => incluir(p.x, p.y));
+                    P.salas.forEach(p => incluir(p.x, p.y));
+                    P.percursos.forEach(p => p.pontos.forEach(q => incluir(q[0], q[1])));
                     // folga de 3% para os nomes das marcações não ficarem cortados
                     const fx = (b.x1 - b.x0) * 0.03 + 0.5, fy = (b.y1 - b.y0) * 0.03 + 0.5;
                     const r = {
@@ -656,24 +733,14 @@
                 } catch (e) { resolve(null); }
             };
             img.onerror = () => resolve(null);
-            img.src = URL_IMAGEM;
+            img.src = P.urlImagem;
         });
     }
 
-    function sugerirPartes() {
-        const J = janela();
-        const proporcao = (VB[2] * (J ? J.w : 100)) / (VB[3] * (J ? J.h : 100));
-        $('partes').value = proporcao > 5 ? '3' : (proporcao > 3.2 ? '2' : '1');
-    }
-
-    if ($('cortarBranco')) $('cortarBranco').addEventListener('change', () => { sugerirPartes(); render(); });
-
     (async () => {
-        if (!RECORTE) {
-            CORTE_AUTO = await calcularCorteAuto();
-            if (!CORTE_AUTO && $('opcaoCortar')) $('opcaoCortar').style.display = 'none';
-        }
-        sugerirPartes();
+        await Promise.all(PLANTAS.filter(P => !P.recorte).map(async P => { P.corteAuto = await calcularCorteAuto(P); }));
+        if ($('opcaoCortar') && !PLANTAS.some(P => P.corteAuto)) $('opcaoCortar').style.display = 'none';
+        sugerirTodas();
         render();
     })();
 })();

@@ -30,9 +30,9 @@
                 <textarea class="form-control" id="descricao" name="descricao" rows="3" placeholder="Ex.: 2º andar, ao lado do elevador">{{ old('descricao', $tr->descricao) }}</textarea>
             </div>
 
-            <div class="d-flex justify-content-between">
-                <button type="submit" class="btn {{ $editando ? 'btn-primary' : 'btn-success' }}">{{ $editando ? 'Atualizar' : 'Salvar' }}</button>
+            <div class="d-flex justify-content-end gap-2">
                 <a href="{{ $editando ? route('telecom-rooms.show', ['telecomRoom' => $tr]) : route('predios.trs', ['predio' => $predio]) }}" class="btn btn-secondary">Cancelar</a>
+                <button type="submit" class="btn {{ $editando ? 'btn-primary' : 'btn-success' }}">{{ $editando ? 'Atualizar' : 'Salvar' }}</button>
             </div>
         </form>
     </div>

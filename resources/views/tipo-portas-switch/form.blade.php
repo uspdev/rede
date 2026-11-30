@@ -28,9 +28,9 @@
                 @include('partials.cor-picker', ['name' => 'cor', 'valor' => old('cor', $tipo->cor ?? '#0D6EFD'), 'ajuda' => 'Cor usada para identificar a porta no desenho do switch.'])
             </div>
 
-            <div class="d-flex justify-content-between">
-                <button type="submit" class="btn {{ $editando ? 'btn-primary' : 'btn-success' }}">{{ $editando ? 'Atualizar' : 'Salvar' }}</button>
+            <div class="d-flex justify-content-end gap-2">
                 <a href="{{ route('tipo-portas-switch.index') }}" class="btn btn-secondary">Cancelar</a>
+                <button type="submit" class="btn {{ $editando ? 'btn-primary' : 'btn-success' }}">{{ $editando ? 'Atualizar' : 'Salvar' }}</button>
             </div>
         </form>
     </div>

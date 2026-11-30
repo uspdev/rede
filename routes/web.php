@@ -66,6 +66,7 @@ Route::get('/racks/create', [RackController::class, 'create'])->name('racks.crea
 Route::post('/racks', [RackController::class, 'store'])->name('racks.store');
 Route::get('/racks/{rack}', [RackController::class, 'show'])->name('racks.show');
 Route::get('/racks/{rack}/imprimir', [RackController::class, 'imprimir'])->name('racks.imprimir');
+Route::get('/predios/{predio}/imprimir-racks', [RackController::class, 'imprimirPredio'])->name('predios.imprimir-racks');
 Route::get('/racks/{rack}/edit', [RackController::class, 'edit'])->name('racks.edit');
 Route::put('/racks/{rack}', [RackController::class, 'update'])->name('racks.update');
 Route::delete('/racks/{rack}', [RackController::class, 'destroy'])->name('racks.destroy');
@@ -113,6 +114,7 @@ Route::delete('/tipo-portas-switch/{tipoPortaSwitch}', [TipoPortaSwitchControlle
 Route::get('/plantas/public/{planta}', [PlantaController::class, 'showPublic'])->name('plantas.public');
 Route::get('/plantas/pdf/{planta}', [PlantaController::class, 'pdfPublic'])->name('plantas.pdf');
 Route::get('/plantas/imprimir/{planta}', [PlantaController::class, 'imprimir'])->name('plantas.imprimir');
+Route::get('/predios/{predio}/imprimir-plantas', [PlantaController::class, 'imprimirPredio'])->name('predios.imprimir-plantas');
 Route::post('/plantas/{predio}', [PlantaController::class, 'store'])->name('plantas.store');
 Route::get('/plantas/{planta}/edit', [PlantaController::class, 'edit'])->name('plantas.edit');
 Route::get('/plantas/{planta}/mark', [PlantaController::class, 'editMark'])->name('plantas.mark');

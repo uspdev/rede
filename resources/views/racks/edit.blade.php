@@ -17,9 +17,9 @@
                 <input type="text" class="form-control" id="nome" name="nome" value="{{ old('nome', $rack->nome) }}">
             </div>
             
-            <div class="d-flex justify-content-between">
-                <button type="submit" class="btn btn-primary">Atualizar</button>
+            <div class="d-flex justify-content-end gap-2">
                 <a href="{{ route('racks.show', ['rack' => $rack]) }}" class="btn btn-secondary">Cancelar</a>
+                <button type="submit" class="btn btn-primary">Atualizar</button>
             </div>
         </form>
     </div>

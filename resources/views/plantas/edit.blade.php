@@ -105,7 +105,7 @@
             </div>
 
             <!-- Ações -->
-            <div class="d-flex justify-content-between align-items-center">
+            <div class="d-flex justify-content-end align-items-center gap-2">
                 <a href="{{ route('plantas.index', ['predio' => $planta->predio_id]) }}" class="btn btn-secondary">
                     Cancelar
                 </a>

@@ -48,9 +48,9 @@
           <label class="form-label">Comentário</label>
           <textarea name="comentario" class="form-control" rows="2">{{ old('comentario', $equipamento->comentario) }}</textarea>
         </div>
-        <div class="d-flex justify-content-between">
-          <button type="submit" class="btn btn-success"><i class="fas fa-save"></i> Atualizar</button>
+        <div class="d-flex justify-content-end gap-2">
           <a href="{{ url()->previous() }}" class="btn btn-secondary">Cancelar</a>
+          <button type="submit" class="btn btn-success"><i class="fas fa-save"></i> Atualizar</button>
         </div>
       </form>
     </div>

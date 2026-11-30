@@ -8,9 +8,16 @@
             <h1 class="h4 mb-0 text-dark"> 
                 <i class="fas fa-building"></i> {{ $predio->nome }}
             </h1>
-            <a href="{{ route('home') }}" class="btn btn-secondary">
-                <i class="fas fa-arrow-left"></i> Voltar
-            </a>
+            <div class="d-flex gap-2">
+                @if($predio->plantas->isNotEmpty())
+                    <a href="{{ route('predios.imprimir-plantas', ['predio' => $predio]) }}" target="_blank" class="btn btn-outline-dark">
+                        <i class="fas fa-print"></i> Imprimir todas as plantas
+                    </a>
+                @endif
+                <a href="{{ route('home') }}" class="btn btn-secondary">
+                    <i class="fas fa-arrow-left"></i> Voltar
+                </a>
+            </div>
         </div>
     </div>
     

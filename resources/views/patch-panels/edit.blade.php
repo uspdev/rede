@@ -34,9 +34,9 @@
                 @endif
             </div>
             
-            <div class="d-flex justify-content-between">
-                <button type="submit" class="btn btn-success">Atualizar</button>
+            <div class="d-flex justify-content-end gap-2">
                 <a href="{{ url()->previous() }}" class="btn btn-secondary">Cancelar</a>
+                <button type="submit" class="btn btn-success">Atualizar</button>
             </div>
         </form>
     </div>

@@ -43,4 +43,23 @@
         </a>
     </div>
 </div>
+
+{{-- Impressões do prédio inteiro (abrem em nova aba; na janela de impressão dá para salvar em PDF) --}}
+<div class="card shadow-sm mt-3">
+    <div class="card-body">
+        <h2 class="h6 mb-3"><i class="fas fa-print text-secondary"></i> Imprimir / PDF do prédio inteiro</h2>
+        <div class="d-flex flex-wrap gap-2">
+            <a href="{{ route('predios.imprimir-plantas', ['predio' => $predio]) }}" target="_blank"
+               class="btn btn-outline-dark {{ $predio->plantas_count ? '' : 'disabled' }}"
+               title="Todas as plantas, cada uma dividida em folhas legíveis, com índice e tabelas de pontos">
+                <i class="fas fa-map"></i> Todas as plantas ({{ $predio->plantas_count }})
+            </a>
+            <a href="{{ route('predios.imprimir-racks', ['predio' => $predio]) }}" target="_blank"
+               class="btn btn-outline-dark {{ $predio->racks_count ? '' : 'disabled' }}"
+               title="Folhas de conferência de todos os racks (patch panels, switches e patch cords)">
+                <i class="fas fa-server"></i> Conferência de todos os racks ({{ $predio->racks_count }})
+            </a>
+        </div>
+    </div>
+</div>
 @endsection

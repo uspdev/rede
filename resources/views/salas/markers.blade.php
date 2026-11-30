@@ -78,20 +78,19 @@
                 <input type="number" name="fontsize" id="inputFontsize" value="12" min="2" max="50" required style="width: 100%; padding: 5px; box-sizing: border-box;">
             </div>
 
-            <div style="display: flex; justify-content: space-between; gap: 5px;">
-                <button type="submit" id="btnSalvar" style="cursor: pointer;">Salvar Alterações</button>
+            <!-- Ações: remover à esquerda; cancelar e salvar à direita -->
+            <div style="display: flex; align-items: center; gap: 5px;">
+                <button type="submit" form="deleteForm" id="btnRemover" onclick="return confirm('Desvincular esta sala/ambiente da planta baixa?');" style="display: none; cursor: pointer; background: #fff; color: #dc3545; border: 1px solid #dc3545; border-radius: 3px;">Remover marcação</button>
+                <span style="flex: 1;"></span>
                 <button type="button" onclick="closeForm()" style="cursor: pointer;">Cancelar</button>
+                <button type="submit" id="btnSalvar" style="cursor: pointer;">Salvar Alterações</button>
             </div>
         </form>
 
         <!-- Formulário 2: Remover Marcação (Rota DELETE) -->
-        <form id="deleteForm" action="" method="POST" style="display: none; margin-top: 10px; border-top: 1px solid #ccc; padding-top: 8px;">
+        <form id="deleteForm" action="" method="POST" style="display: none;">
             @csrf
             @method('DELETE')
-            
-            <button type="submit" onclick="return confirm('Desvincular esta sala/ambiente da planta baixa?');" style="width: 100%; background: #dc3545; color: #fff; border: none; padding: 6px; cursor: pointer; border-radius: 3px; font-weight: bold;">
-                Remover Marcação
-            </button>
         </form>
 
     </div>
@@ -222,7 +221,7 @@
                 // depois de limpar: define a rota certa (criar e marcar, se for "nova")
                 updateFormAction();
                 mainForm.style.display = 'block';
-                deleteForm.style.display = 'none';
+                document.getElementById('btnRemover').style.display = 'none';
 
                 posicionarPopover(originalEvent);
             }
@@ -316,7 +315,7 @@
                             .replace('__SALA__', salaId);
 
                         mainForm.style.display = 'block';
-                        deleteForm.style.display = 'block';
+                        document.getElementById('btnRemover').style.display = '';
 
                         posicionarPopover(upEvent);
                     }

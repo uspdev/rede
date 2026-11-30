@@ -134,11 +134,11 @@
                     @endif
                 </label>
             </div>
-            <div class="d-flex gap-2">
+            <div class="d-flex justify-content-end gap-2">
+                <a href="{{ route('racks.show', ['rack' => $patchPanel->rack]) }}" class="btn btn-secondary">Cancelar</a>
                 <button type="submit" class="btn btn-danger" id="btnExcluir" disabled>
                     <i class="fas fa-trash"></i> Excluir definitivamente
                 </button>
-                <a href="{{ route('racks.show', ['rack' => $patchPanel->rack]) }}" class="btn btn-secondary">Cancelar</a>
             </div>
         </form>
     </div>

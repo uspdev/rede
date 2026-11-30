@@ -102,7 +102,7 @@ class PlantaMarcacaoTest extends TestCase
         $this->actingAs($admin)->get("/plantas/{$planta->id}/mark")
             ->assertOk()
             ->assertSee('Pontos sem marcação')
-            ->assertSee('Sem sala — escolha ao soltar')
+            ->assertSee('Sem sala/ambiente — escolha ao soltar')
             ->assertSee('data-livre="1"', false)
             ->assertSee('marker-livre', false)
             ->assertSee('--escala-marcadores: 1.3', false);

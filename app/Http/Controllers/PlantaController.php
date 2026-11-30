@@ -357,6 +357,37 @@ class PlantaController extends Controller
             Gate::authorize('admin');
         }
 
+        $item = $this->dadosImpressao($planta);
+
+        return view('plantas.imprimir', [
+            'titulo' => $planta->name . ' — Impressão',
+            'voltarUrl' => $item['publicUrl'],
+            'predio' => null,
+            'itens' => [$item],
+        ]);
+    }
+
+    /**
+     * Todas as plantas do prédio num documento só (cada planta com sua divisão em folhas).
+     */
+    public function imprimirPredio(Predio $predio)
+    {
+        $plantas = $predio->plantas()->orderBy('name')->get();
+        if ($plantas->isEmpty() || $plantas->contains(fn ($p) => !$p->public)) {
+            Gate::authorize('admin');
+        }
+
+        return view('plantas.imprimir', [
+            'titulo' => 'Plantas — ' . $predio->nome,
+            'voltarUrl' => route('plantas.index', ['predio' => $predio]),
+            'predio' => $predio,
+            'itens' => $plantas->map(fn ($planta) => $this->dadosImpressao($planta))->all(),
+        ]);
+    }
+
+    /** Dados de uma planta para a impressão (pontos visíveis, salas, percursos, viewBox) */
+    private function dadosImpressao(Planta $planta): array
+    {
         $planta->load('predio');
 
         $markers = PatchPanelSala::where('planta_id', $planta->id)
@@ -378,14 +409,14 @@ class PlantaController extends Controller
             ->whereNotNull('y')
             ->get();
 
-        return view('plantas.imprimir', [
+        return [
             'planta' => $planta,
             'percursos' => $planta->percursos()->orderBy('id')->get(),
             'markers' => $markers,
             'salas' => $salas,
             'viewBox' => $planta->viewBox(),
             'publicUrl' => route('plantas.public', ['planta' => $planta]),
-        ]);
+        ];
     }
 
     public function pdfPublic(Planta $planta)

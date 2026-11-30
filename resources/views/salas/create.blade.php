@@ -29,9 +29,9 @@
                 <label for="descricao" class="form-label">Descrição da Sala/Ambiente</label>
                 <input type="text" class="form-control" id="descricao" name="descricao" value="{{ old('descricao') }}">
             </div>
-            <div class="d-flex justify-content-between">
-                <button type="submit" class="btn btn-success">Salvar</button>
+            <div class="d-flex justify-content-end gap-2">
                 <a href="{{ url()->previous() }}" class="btn btn-secondary">Cancelar</a>
+                <button type="submit" class="btn btn-success">Salvar</button>
             </div>
         </form>
     </div>

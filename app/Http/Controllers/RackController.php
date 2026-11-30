@@ -92,6 +92,42 @@ class RackController extends Controller
         Gate::authorize('admin');
 
         $rack->load('predio', 'telecomRoom');
+
+        return view('racks.imprimir', [
+            'titulo' => "Conferência do rack {$rack->nome}"
+                . (($local = collect([$rack->telecomRoom?->nome, $rack->predio?->nome])->filter()->implode(' · ')) ? " — {$local}" : ''),
+            'voltar' => ['url' => route('racks.show', ['rack' => $rack]), 'texto' => '← Voltar ao rack'],
+            'folhas' => [$this->dadosConferencia($rack)],
+        ]);
+    }
+
+    /**
+     * Conferência de todos os racks do prédio num documento só (um rack por folha).
+     */
+    public function imprimirPredio(Predio $predio)
+    {
+        Gate::authorize('admin');
+
+        $racks = Rack::with('predio', 'telecomRoom')
+            ->where('predio_id', $predio->id)
+            ->get()
+            ->sortBy([
+                fn ($a, $b) => ($a->telecomRoom?->nome ?? '') <=> ($b->telecomRoom?->nome ?? ''),
+                fn ($a, $b) => $a->nome <=> $b->nome,
+            ])
+            ->values();
+
+        return view('racks.imprimir', [
+            'titulo' => "Conferência dos racks — {$predio->nome}",
+            'voltar' => ['url' => route('predios.trs', ['predio' => $predio]), 'texto' => '← Voltar ao prédio'],
+            'predio' => $predio,
+            'folhas' => $racks->map(fn ($rack) => $this->dadosConferencia($rack))->all(),
+        ]);
+    }
+
+    /** Dados da folha de conferência de um rack (patch panels, switches, conexões e vínculos) */
+    private function dadosConferencia(Rack $rack): array
+    {
         $patchPanels = $rack->patchPanels()->get();
         $switches = $rack->equipamentos()->with('modeloSwitch', 'portasSwitch.tipo')->get();
 
@@ -107,14 +143,14 @@ class RackController extends Controller
             ->get()
             ->keyBy(fn ($v) => $v->patch_panel_id . ':' . $v->porta);
 
-        return view('racks.imprimir', [
+        return [
             'rack' => $rack,
             'patchPanels' => $patchPanels,
             'switches' => $switches,
             'conexoesPP' => $conexoes->keyBy(fn ($c) => $c->patch_panel_id . ':' . $c->porta_patch_panel),
             'conexoesSW' => $conexoes->keyBy(fn ($c) => $c->equipamento_id . ':' . $c->porta_equipamento),
             'vinculos' => $vinculos,
-        ]);
+        ];
     }
 
     /** Prédios com suas TRs, para o select agrupado do formulário de rack */

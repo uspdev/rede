@@ -49,9 +49,9 @@
           <textarea name="comentario" class="form-control" rows="2">{{ old('comentario') }}</textarea>
         </div>
         <input type="hidden" name="ordem" value="0">
-        <div class="d-flex justify-content-between">
-          <button type="submit" class="btn btn-success"><i class="fas fa-save"></i> Salvar</button>
+        <div class="d-flex justify-content-end gap-2">
           <a href="{{ url()->previous() }}" class="btn btn-secondary">Cancelar</a>
+          <button type="submit" class="btn btn-success"><i class="fas fa-save"></i> Salvar</button>
         </div>
       </div>
     </form>

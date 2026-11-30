@@ -32,9 +32,9 @@
                 <input type="number" class="form-control" id="qtde_portas" name="qtde_portas">
             </div>
             
-            <div class="d-flex justify-content-between">
-                <button type="submit" class="btn btn-success">Salvar</button>
+            <div class="d-flex justify-content-end gap-2">
                 <a href="{{ url()->previous() }}" class="btn btn-secondary">Cancelar</a>
+                <button type="submit" class="btn btn-success">Salvar</button>
             </div>
         </form>
     </div>
