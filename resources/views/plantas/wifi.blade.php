@@ -613,8 +613,9 @@
     };
 
     // Até onde o mapa é colorido: dentro do contorno, cores; fora, branco (corte seco)
-    let limite = -50;
-    try { limite = Number(localStorage.getItem('wf-limite') || -50); } catch (e) {}
+    // padrão −67 dBm (bom para voz e vídeo); a escolha de cada pessoa fica no navegador
+    let limite = -67;
+    try { limite = Number(localStorage.getItem('wf-contorno') || -67); } catch (e) {}
     let ultimoSinal = null;
     const COR_CONTORNO = [120, 53, 15];   // marrom escuro
     function pintar() {
@@ -1009,10 +1010,10 @@
     $('wf-opacidade').addEventListener('input', function () { canvasCalor.style.opacity = this.value; });
     $('wf-ver-salas').addEventListener('change', function () { $('wf-salas').classList.toggle('oculto', !this.checked); });
     $('wf-limite').value = String(limite);
-    if (!$('wf-limite').value) { limite = -50; $('wf-limite').value = '-50'; }
+    if (!$('wf-limite').value) { limite = -67; $('wf-limite').value = '-67'; }
     $('wf-limite').addEventListener('change', function () {
         limite = Number(this.value);
-        try { localStorage.setItem('wf-limite', limite); } catch (e) {}
+        try { localStorage.setItem('wf-contorno', limite); } catch (e) {}
         pintar();
     });
     $('wf-ver-paredes').addEventListener('change', desenharParedes);
