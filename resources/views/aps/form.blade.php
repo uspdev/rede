@@ -81,8 +81,18 @@
                     <label class="form-label" for="canal_2g">Canal 2,4 GHz</label>
                     <select class="form-select" id="canal_2g" name="canal_2g">
                         <option value="">—</option>
+                        <option value="0" @selected((string) old('canal_2g', $ap->canal_2g) === '0')>Automático</option>
                         @foreach(\App\Models\TipoAp::CANAIS_2G as $c)
-                            <option value="{{ $c }}" @selected((int) old('canal_2g', $ap->canal_2g) === $c)>{{ $c }}</option>
+                            <option value="{{ $c }}" @selected((string) old('canal_2g', $ap->canal_2g) === (string) $c)>{{ $c }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label" for="largura_2g">Largura 2,4 GHz</label>
+                    <select class="form-select" id="largura_2g" name="largura_2g">
+                        <option value="">—</option>
+                        @foreach(\App\Models\TipoAp::LARGURAS_2G as $l)
+                            <option value="{{ $l }}" @selected((string) old('largura_2g', $ap->largura_2g) === (string) $l)>{{ $l }} MHz</option>
                         @endforeach
                     </select>
                 </div>
@@ -90,8 +100,18 @@
                     <label class="form-label" for="canal_5g">Canal 5 GHz</label>
                     <select class="form-select" id="canal_5g" name="canal_5g">
                         <option value="">—</option>
+                        <option value="0" @selected((string) old('canal_5g', $ap->canal_5g) === '0')>Automático</option>
                         @foreach(\App\Models\TipoAp::CANAIS_5G as $c)
-                            <option value="{{ $c }}" @selected((int) old('canal_5g', $ap->canal_5g) === $c)>{{ $c }}</option>
+                            <option value="{{ $c }}" @selected((string) old('canal_5g', $ap->canal_5g) === (string) $c)>{{ $c }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label" for="largura_5g">Largura 5 GHz</label>
+                    <select class="form-select" id="largura_5g" name="largura_5g">
+                        <option value="">—</option>
+                        @foreach(\App\Models\TipoAp::LARGURAS_5G as $l)
+                            <option value="{{ $l }}" @selected((string) old('largura_5g', $ap->largura_5g) === (string) $l)>{{ $l }} MHz</option>
                         @endforeach
                     </select>
                 </div>

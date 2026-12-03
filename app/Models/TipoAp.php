@@ -45,6 +45,11 @@ class TipoAp extends Model
     ];
 
     /** Canais de 20 MHz suportados (datasheet: 2,4 GHz 1-13; 5 GHz 36-64, 100-144, 149-165) */
+    /** Canal escolhido pelo próprio AP (gravado como 0) */
+    public const CANAL_AUTO = 0;
+    /** Larguras de canal possíveis em cada faixa, em MHz */
+    public const LARGURAS_2G = [20, 40];
+    public const LARGURAS_5G = [20, 40, 80, 160];
     public const CANAIS_2G = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13];
     public const CANAIS_5G = [36, 40, 44, 48, 52, 56, 60, 64, 100, 104, 108, 112, 116, 120, 124, 128, 132, 136, 140, 144, 149, 153, 157, 161, 165];
 

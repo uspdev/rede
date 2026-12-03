@@ -17,7 +17,7 @@ class Ap extends Model
     protected $fillable = [
         'nome', 'patrimonio', 'tipo_ap_id', 'predio_id',
         'planta_id', 'x', 'y', 'montagem', 'azimute', 'altura',
-        'canal_2g', 'canal_5g', 'ajuste_potencia',
+        'canal_2g', 'canal_5g', 'largura_2g', 'largura_5g', 'ajuste_potencia',
         'patch_panel_id', 'porta_patch_panel', 'equipamento_id', 'porta_switch',
         'comentario', 'user_id',
     ];
@@ -25,6 +25,7 @@ class Ap extends Model
     protected $casts = [
         'x' => 'float', 'y' => 'float', 'altura' => 'float', 'ajuste_potencia' => 'float',
         'azimute' => 'integer', 'canal_2g' => 'integer', 'canal_5g' => 'integer',
+        'largura_2g' => 'integer', 'largura_5g' => 'integer',
         'porta_patch_panel' => 'integer', 'porta_switch' => 'integer',
     ];
 
@@ -74,6 +75,8 @@ class Ap extends Model
             'altura' => $this->altura,
             'canal_2g' => $this->canal_2g,
             'canal_5g' => $this->canal_5g,
+            'largura_2g' => $this->largura_2g,
+            'largura_5g' => $this->largura_5g,
             'ajuste' => $this->ajuste_potencia,
         ];
     }

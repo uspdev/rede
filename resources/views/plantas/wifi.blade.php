@@ -210,14 +210,30 @@
                         <label class="small fw-bold mb-0" for="ed-canal-5g">Canal 5 GHz</label>
                         <select class="form-select form-select-sm" id="ed-canal-5g">
                             <option value="">—</option>
+                            <option value="0">Automático</option>
                             @foreach(\App\Models\TipoAp::CANAIS_5G as $c)<option value="{{ $c }}">{{ $c }}</option>@endforeach
+                        </select>
+                    </div>
+                    <div class="col-6">
+                        <label class="small fw-bold mb-0" for="ed-largura-5g">Largura 5 GHz</label>
+                        <select class="form-select form-select-sm" id="ed-largura-5g">
+                            <option value="">—</option>
+                            @foreach(\App\Models\TipoAp::LARGURAS_5G as $l)<option value="{{ $l }}">{{ $l }} MHz</option>@endforeach
                         </select>
                     </div>
                     <div class="col-6">
                         <label class="small fw-bold mb-0" for="ed-canal-2g">Canal 2,4 GHz</label>
                         <select class="form-select form-select-sm" id="ed-canal-2g">
                             <option value="">—</option>
+                            <option value="0">Automático</option>
                             @foreach(\App\Models\TipoAp::CANAIS_2G as $c)<option value="{{ $c }}">{{ $c }}</option>@endforeach
+                        </select>
+                    </div>
+                    <div class="col-6">
+                        <label class="small fw-bold mb-0" for="ed-largura-2g">Largura 2,4 GHz</label>
+                        <select class="form-select form-select-sm" id="ed-largura-2g">
+                            <option value="">—</option>
+                            @foreach(\App\Models\TipoAp::LARGURAS_2G as $l)<option value="{{ $l }}">{{ $l }} MHz</option>@endforeach
                         </select>
                     </div>
                     <div class="col-6">
@@ -729,17 +745,36 @@
     }
 
     // ===================== Canais: APs no mesmo canal que se escutam =====================
-    const sobrepoe = (c1, c2) => banda === '2g' ? Math.abs(c1 - c2) < 5 : c1 === c2;
+    const largura = ap => (banda === '2g' ? ap.largura_2g : ap.largura_5g) || 20;
+    // faixa ocupada [início, fim] em MHz, considerando a largura do canal
+    function faixaMHz(canal, larg) {
+        if (banda === '2g') {
+            // 22 MHz por canal; em 40 MHz o secundário fica acima nos canais 1-7 e abaixo nos 8-13
+            const f = 2407 + 5 * canal;
+            if (larg >= 40) return canal <= 7 ? [f - 11, f + 31] : [f - 31, f + 11];
+            return [f - 11, f + 11];
+        }
+        // 5 GHz: canais agrupados em blocos alinhados (36-40, 36-48, 36-64, 100-128, 149-161...)
+        const base = canal >= 149 ? 149 : 36;
+        const n = larg / 20;
+        const inicio = base + Math.floor((canal - base) / 4 / n) * n * 4;
+        const f0 = 5000 + 5 * inicio - 10;
+        return [f0, f0 + larg];
+    }
+    const sobrepoe = (a, ca, b, cb) => {
+        const [i1, f1] = faixaMHz(ca, largura(a)), [i2, f2] = faixaMHz(cb, largura(b));
+        return i1 < f2 && i2 < f1;
+    };
     function atualizarConflitos() {
         const box = $('wf-conflitos');
         const lista = apsNaPlanta();
-        const semCanal = lista.filter(a => !(banda === '2g' ? a.canal_2g : a.canal_5g));
+        const semCanal = lista.filter(a => (banda === '2g' ? a.canal_2g : a.canal_5g) == null);
         const linhas = [];
         for (let i = 0; i < lista.length; i++) {
             for (let j = i + 1; j < lista.length; j++) {
                 const a = lista[i], b = lista[j];
                 const ca = banda === '2g' ? a.canal_2g : a.canal_5g, cb = banda === '2g' ? b.canal_2g : b.canal_5g;
-                if (!ca || !cb || !sobrepoe(ca, cb) || !temEscala) continue;
+                if (!ca || !cb || !sobrepoe(a, ca, b, cb) || !temEscala) continue;
                 const fa = apFisico(a), fb = apFisico(b);
                 const s = Math.max(sinal(fa, fb.xm, fb.ym, mascara, parametros()).rssi, sinal(fb, fa.xm, fa.ym, mascara, parametros()).rssi);
                 if (s >= LIMIAR_CANAL) linhas.push({ a, b, ca, cb, s });
@@ -753,7 +788,7 @@
         linhas.sort((x, y) => y.s - x.s).forEach(l => {
             const d = document.createElement('div');
             d.className = 'wf-conflito';
-            d.textContent = `${l.a.nome} (${l.ca}) ↔ ${l.b.nome} (${l.cb}): se escutam a ${Math.round(l.s)} dBm`;
+            d.textContent = `${l.a.nome} (${textoCanal(l.a)}) ↔ ${l.b.nome} (${textoCanal(l.b)}): se escutam a ${Math.round(l.s)} dBm`;
             box.appendChild(d);
         });
         if (semCanal.length) {
@@ -765,7 +800,14 @@
     }
 
     // ===================== APs na planta =====================
-    const corCanal = c => c ? `hsl(${(c * 47) % 360} 70% 38%)` : '#64748b';
+    const corCanal = c => c ? `hsl(${(c * 47) % 360} 70% 38%)` : (c === 0 ? '#0f766e' : '#64748b');
+    // texto do canal: 0 = automático (escolhido pelo AP), null = não definido
+    function textoCanal(ap) {
+        const c = banda === '2g' ? ap.canal_2g : ap.canal_5g;
+        const l = banda === '2g' ? ap.largura_2g : ap.largura_5g;
+        const t = c ? `ch ${c}` : (c === 0 ? 'ch auto' : '');
+        return t && l ? `${t} · ${l} MHz` : t;
+    }
     function desenharAps() {
         marcasAps.innerHTML = '';
         apsNaPlanta().forEach(ap => {
@@ -780,11 +822,11 @@
                 <div class="ponto"><i class="fas fa-wifi"></i></div>
                 <div class="etiqueta"><div class="rotulo"><span class="nome"></span></div></div>`;
             const rot = el.querySelector('.rotulo');
-            rot.querySelector('.nome').textContent = ap.nome + (ap.patrimonio ? ` · pat. ${ap.patrimonio}` : '');
+            rot.querySelector('.nome').textContent = ap.nome;
             const ch = document.createElement('span');
             ch.className = 'canal';
             ch.style.background = corCanal(canal);
-            ch.textContent = canal ? `ch ${canal}` : 'sem canal';
+            ch.textContent = textoCanal(ap) || 'sem canal';
             rot.appendChild(ch);
             marcasAps.appendChild(el);
         });
@@ -880,9 +922,8 @@
             li.dataset.id = ap.id;
             li.draggable = !PUBLICO;
             if (selecionado === ap.id) li.className = 'sel';
-            const canal = banda === '2g' ? ap.canal_2g : ap.canal_5g;
             li.innerHTML = `<i class="fas fa-wifi" style="color:${aqui ? '#1d4ed8' : '#94a3b8'}"></i><span></span><small></small>`;
-            li.querySelector('span').textContent = ap.nome + (canal ? ` · ch ${canal}` : '');
+            li.querySelector('span').textContent = ap.nome + (textoCanal(ap) ? ` · ${textoCanal(ap)}` : '');
             li.querySelector('small').textContent = aqui ? 'nesta planta' : (ap.planta ? `em ${NOMES_PLANTAS[ap.planta] || 'outra planta'}` : 'sem posição');
             ul.appendChild(li);
         });
@@ -930,8 +971,10 @@
             $('ed-azimute-valor').textContent = ap.azimute || 0;
             window.atualizarSeletoresAzimute();
             $('ed-grupo-azimute').style.display = ap.montagem === 'parede' ? '' : 'none';
-            $('ed-canal-5g').value = ap.canal_5g || '';
-            $('ed-canal-2g').value = ap.canal_2g || '';
+            $('ed-canal-5g').value = ap.canal_5g ?? '';
+            $('ed-canal-2g').value = ap.canal_2g ?? '';
+            $('ed-largura-5g').value = ap.largura_5g ?? '';
+            $('ed-largura-2g').value = ap.largura_2g ?? '';
             $('ed-potencia').value = String(+ap.ajuste || 0);
             $('ed-altura').value = ap.altura;
             $('ed-salvo').textContent = '';
@@ -960,9 +1003,9 @@
         recalcular();
         salvarDepois(ap, { azimute: ap.azimute });
     });
-    [['ed-canal-5g', 'canal_5g'], ['ed-canal-2g', 'canal_2g']].forEach(([id, campo]) => $(id).addEventListener('change', function () {
+    [['ed-canal-5g', 'canal_5g'], ['ed-canal-2g', 'canal_2g'], ['ed-largura-5g', 'largura_5g'], ['ed-largura-2g', 'largura_2g']].forEach(([id, campo]) => $(id).addEventListener('change', function () {
         const ap = apSel();
-        ap[campo] = this.value ? +this.value : null;
+        ap[campo] = this.value !== '' ? +this.value : null;
         tudo();
         salvarDepois(ap, { [campo]: ap[campo] });
     }));
@@ -1004,8 +1047,7 @@
             if (!melhor || s.rssi > melhor.s.rssi) melhor = { ap, s };
         });
         if (!melhor || melhor.s.rssi < -110) { tip.style.opacity = 0; return; }
-        const canal = banda === '2g' ? melhor.ap.canal_2g : melhor.ap.canal_5g;
-        tip.textContent = `${Math.round(melhor.s.rssi)} dBm · ${melhor.ap.nome}${canal ? ' (ch ' + canal + ')' : ''} · ${melhor.s.paredes} parede(s) · ${melhor.s.dist.toFixed(1).replace('.', ',')} m`;
+        tip.textContent = `${Math.round(melhor.s.rssi)} dBm · ${melhor.ap.nome}${textoCanal(melhor.ap) ? ' (' + textoCanal(melhor.ap) + ')' : ''} · ${melhor.s.paredes} parede(s) · ${melhor.s.dist.toFixed(1).replace('.', ',')} m`;
         tip.style.left = (e.clientX + 14) + 'px';
         tip.style.top = (e.clientY + 14) + 'px';
         tip.style.opacity = 1;

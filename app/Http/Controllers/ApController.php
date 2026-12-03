@@ -88,8 +88,10 @@ class ApController extends Controller
             'montagem' => 'sometimes|in:' . implode(',', array_keys(Ap::MONTAGENS)),
             'azimute' => 'sometimes|integer|between:0,359',
             'altura' => 'sometimes|numeric|between:0.3,20',
-            'canal_2g' => ['sometimes', 'nullable', 'integer', Rule::in(TipoAp::CANAIS_2G)],
-            'canal_5g' => ['sometimes', 'nullable', 'integer', Rule::in(TipoAp::CANAIS_5G)],
+            'canal_2g' => ['sometimes', 'nullable', 'integer', Rule::in([TipoAp::CANAL_AUTO, ...TipoAp::CANAIS_2G])],
+            'canal_5g' => ['sometimes', 'nullable', 'integer', Rule::in([TipoAp::CANAL_AUTO, ...TipoAp::CANAIS_5G])],
+            'largura_2g' => ['sometimes', 'nullable', 'integer', Rule::in(TipoAp::LARGURAS_2G)],
+            'largura_5g' => ['sometimes', 'nullable', 'integer', Rule::in(TipoAp::LARGURAS_5G)],
             'ajuste_potencia' => ['sometimes', 'numeric', Rule::in(array_keys(Ap::AJUSTES_POTENCIA))],
         ]);
 

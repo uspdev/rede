@@ -108,6 +108,18 @@ class WifiTest extends TestCase
             ->assertSessionHasErrors('porta_patch_panel');
         // canal inexistente
         $this->actingAs($this->admin)->post($url, $this->dadosAp(['canal_5g' => 37]))->assertSessionHasErrors('canal_5g');
+        // canal automático (0) é aceito e diferente de "sem canal" (null)
+        $this->actingAs($this->admin)->post($url, $this->dadosAp(['nome' => 'AP-AUTO', 'canal_5g' => 0, 'canal_2g' => '']))->assertSessionHasNoErrors();
+        $auto = Ap::where('nome', 'AP-AUTO')->firstOrFail();
+        $this->assertSame(0, $auto->canal_5g);
+        $this->assertNull($auto->canal_2g);
+        $this->actingAs($this->admin)->putJson("/aps/{$auto->id}/posicao", ['canal_2g' => 0])->assertOk();
+        $this->assertSame(0, $auto->fresh()->canal_2g);
+        // largura do canal
+        $this->actingAs($this->admin)->putJson("/aps/{$auto->id}/posicao", ['largura_5g' => 80, 'largura_2g' => 20])->assertOk();
+        $this->assertDatabaseHas('aps', ['id' => $auto->id, 'largura_5g' => 80, 'largura_2g' => 20]);
+        $this->actingAs($this->admin)->putJson("/aps/{$auto->id}/posicao", ['largura_2g' => 80])->assertStatus(422);
+        $this->actingAs($this->admin)->post($url, $this->dadosAp(['nome' => 'AP-L', 'largura_5g' => 30]))->assertSessionHasErrors('largura_5g');
     }
 
     public function test_escala_da_planta(): void

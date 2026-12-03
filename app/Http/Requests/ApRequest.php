@@ -23,7 +23,7 @@ class ApRequest extends FormRequest
         if ($this->filled('patrimonio')) {
             $this->merge(['patrimonio' => trim($this->input('patrimonio'))]);
         }
-        foreach (['patrimonio', 'patch_panel_id', 'porta_patch_panel', 'equipamento_id', 'porta_switch', 'canal_2g', 'canal_5g'] as $campo) {
+        foreach (['patrimonio', 'patch_panel_id', 'porta_patch_panel', 'equipamento_id', 'porta_switch', 'canal_2g', 'canal_5g', 'largura_2g', 'largura_5g'] as $campo) {
             if ($this->input($campo) === '') {
                 $limpar[$campo] = null;
             }
@@ -43,8 +43,10 @@ class ApRequest extends FormRequest
             'montagem' => 'required|in:' . implode(',', array_keys(Ap::MONTAGENS)),
             'azimute' => 'required|integer|between:0,359',
             'altura' => 'required|numeric|between:0.3,20',
-            'canal_2g' => ['nullable', 'integer', Rule::in(TipoAp::CANAIS_2G)],
-            'canal_5g' => ['nullable', 'integer', Rule::in(TipoAp::CANAIS_5G)],
+            'canal_2g' => ['nullable', 'integer', Rule::in([TipoAp::CANAL_AUTO, ...TipoAp::CANAIS_2G])],
+            'canal_5g' => ['nullable', 'integer', Rule::in([TipoAp::CANAL_AUTO, ...TipoAp::CANAIS_5G])],
+            'largura_2g' => ['nullable', 'integer', Rule::in(TipoAp::LARGURAS_2G)],
+            'largura_5g' => ['nullable', 'integer', Rule::in(TipoAp::LARGURAS_5G)],
             'ajuste_potencia' => ['required', 'numeric', Rule::in(array_keys(Ap::AJUSTES_POTENCIA))],
             'patch_panel_id' => 'nullable|exists:patch_panels,id',
             'porta_patch_panel' => 'nullable|required_with:patch_panel_id|integer|min:1',
@@ -64,6 +66,8 @@ class ApRequest extends FormRequest
             'porta_switch.required_with' => 'Informe a porta do switch',
             'canal_2g.in' => 'Canal de 2,4 GHz inválido',
             'canal_5g.in' => 'Canal de 5 GHz inválido',
+            'largura_2g.in' => 'Largura de canal de 2,4 GHz inválida',
+            'largura_5g.in' => 'Largura de canal de 5 GHz inválida',
         ];
     }
 

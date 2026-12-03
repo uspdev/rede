@@ -64,8 +64,8 @@
                                     @endif
                                 </td>
                                 <td>{{ $ap->montagem === 'parede' ? 'Parede · ' . $ap->azimute . '°' : 'Teto' }}</td>
-                                <td class="text-center">{{ $ap->canal_2g ?? '—' }}</td>
-                                <td class="text-center">{{ $ap->canal_5g ?? '—' }}</td>
+                                <td class="text-center">{{ $ap->canal_2g === 0 ? 'Auto' : ($ap->canal_2g ?? '—') }}@if($ap->largura_2g)<br><small class="text-muted">{{ $ap->largura_2g }} MHz</small>@endif</td>
+                                <td class="text-center">{{ $ap->canal_5g === 0 ? 'Auto' : ($ap->canal_5g ?? '—') }}@if($ap->largura_5g)<br><small class="text-muted">{{ $ap->largura_5g }} MHz</small>@endif</td>
                                 <td>{!! $ap->patchPanel ? e($ap->patchPanel->rack?->nome . ' / ' . $ap->patchPanel->nome) . ' · <strong>' . $ap->porta_patch_panel . '</strong>' : '<span class="text-muted">—</span>' !!}</td>
                                 <td>{!! $ap->equipamento ? e($ap->equipamento->hostname) . ' · <strong>' . $ap->porta_switch . '</strong>' : '<span class="text-muted">—</span>' !!}</td>
                                 <td>
