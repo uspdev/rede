@@ -16,7 +16,8 @@
     .wf-barra .sep { width: 1px; align-self: stretch; background: #cbd5e1; }
     .wf-banda .btn.ativo { background: #0d6efd; color: #fff; border-color: #0d6efd; }
     .wf-layout { display: flex; gap: 12px; align-items: stretch; }
-    #viewport { position: relative; flex: 1; min-width: 0; height: 78vh; overflow: hidden; border: 1px solid #ccc; background: #fff; border-radius: 6px; }
+    .wf-principal { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+    #viewport { position: relative; min-width: 0; height: 78vh; overflow: hidden; border: 1px solid #ccc; background: #fff; border-radius: 6px; }
     #viewport.is-drop { outline: 3px dashed #0d6efd; outline-offset: -3px; }
     .wf-lado { width: 300px; flex: 0 0 300px; display: flex; flex-direction: column; gap: 10px; overflow-y: auto; height: 78vh; }
     .wf-lado .card-body { padding: 10px 12px; }
@@ -35,17 +36,30 @@
 
     /* APs na planta (tamanho constante na tela, qualquer zoom) */
     .wf-ap { position: absolute; z-index: 6; width: 0; height: 0; cursor: grab; touch-action: none; }
-    .wf-ap .corpo { position: absolute; transform: translate(-50%, -50%) scale(var(--wf-inv, 1)); display: flex; flex-direction: column; align-items: center; }
-    .wf-ap .icone { width: 26px; height: 26px; border-radius: 50%; background: #1d4ed8; color: #fff; display: flex; align-items: center; justify-content: center; font-size: 13px; border: 2px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,.45); }
-    .wf-ap.parede .icone { border-radius: 4px; }
-    .wf-ap .rotulo { margin-top: 2px; background: rgba(255,255,255,.92); border: 1px solid rgba(0,0,0,.2); border-radius: 4px; padding: 0 4px; font: 700 11px/1.35 system-ui, sans-serif; white-space: nowrap; color: #0f172a; }
-    .wf-ap .canal { display: inline-block; margin-left: 3px; padding: 0 4px; border-radius: 3px; color: #fff; font-weight: 700; }
-    .wf-ap.sel .icone { box-shadow: 0 0 0 3px #facc15, 0 1px 4px rgba(0,0,0,.45); }
+    /* símbolo do AP, discreto e centrado exatamente na posição do AP */
+    .wf-ap .ponto { position: absolute; left: 0; top: 0; width: 20px; height: 20px; border-radius: 50%;
+                    background: rgba(255,255,255,.82); border: 1.5px solid rgba(29,78,216,.55); color: rgba(29,78,216,.85);
+                    display: flex; align-items: center; justify-content: center; font-size: 10px;
+                    box-shadow: 0 1px 2px rgba(0,0,0,.18); transform: translate(-50%, -50%) scale(var(--wf-inv, 1)); }
+    .wf-ap.parede .ponto { border-radius: 4px; }
+    .wf-ap.sel .ponto { border-color: #d97706; box-shadow: 0 0 0 2px rgba(250,204,21,.6); }
+    /* arrastando: vira um ponto preciso (o pontinho branco é a posição exata) */
+    .wf-ap.arrastando .ponto { width: 14px; height: 14px; background: #1d4ed8; border: 2px solid #fff; box-shadow: 0 0 0 1px rgba(15,23,42,.7); }
+    .wf-ap.arrastando .ponto i { display: none; }
+    .wf-ap.arrastando .ponto::after { content: ""; position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px 0 0 -2px; border-radius: 50%; background: #fff; }
+    /* etiqueta à direita do ponto: canal sempre; nome só ao passar o mouse (ou selecionado) */
+    .wf-ap .etiqueta { position: absolute; left: 0; top: 0; transform: scale(var(--wf-inv, 1)); transform-origin: 0 0; pointer-events: none; }
+    .wf-ap .rotulo { position: absolute; left: 11px; top: 0; transform: translateY(-50%); display: inline-flex; align-items: center; gap: 3px;
+                     font: 700 11px/1.35 system-ui, sans-serif; white-space: nowrap; color: #0f172a; }
+    .wf-ap .nome { display: none; background: rgba(255,255,255,.95); border: 1px solid rgba(0,0,0,.25); border-radius: 4px; padding: 0 4px; }
+    .wf-ap:hover .nome, .wf-ap.sel .nome { display: inline; }
+    .wf-ap:hover { z-index: 8; }
+    .wf-ap .canal { display: inline-block; padding: 0 4px; border-radius: 3px; color: #fff; font-weight: 700; box-shadow: 0 0 0 1px rgba(255,255,255,.8); }
     /* direção do AP de parede: seta + alça para girar */
     .wf-ap .seta { position: absolute; left: 0; top: 0; width: 0; height: 0; transform: rotate(var(--az)) scale(var(--wf-inv, 1)); pointer-events: none; }
-    .wf-ap .seta::before { content: ""; position: absolute; left: -1.5px; top: -46px; width: 3px; height: 30px; background: #1d4ed8; }
-    .wf-ap .seta::after { content: ""; position: absolute; left: -7px; top: -54px; border: 7px solid transparent; border-bottom: 10px solid #1d4ed8; border-top: 0; }
-    .wf-ap .girar { position: absolute; left: -8px; top: -70px; width: 16px; height: 16px; border-radius: 50%; background: #fff; border: 2px solid #1d4ed8; cursor: alias; pointer-events: auto; }
+    .wf-ap .seta::before { content: ""; position: absolute; left: -.75px; top: -30px; width: 1.5px; height: 18px; background: rgba(29,78,216,.55); }
+    .wf-ap .seta::after { content: ""; position: absolute; left: -4.5px; top: -36px; border: 4.5px solid transparent; border-bottom: 7px solid rgba(29,78,216,.6); border-top: 0; }
+    .wf-ap .girar { position: absolute; left: -6px; top: -50px; width: 12px; height: 12px; border-radius: 50%; background: rgba(255,255,255,.85); border: 1.5px solid rgba(29,78,216,.55); cursor: alias; pointer-events: auto; }
     .wf-ap:not(.parede) .seta { display: none; }
 
     .wf-tip { position: fixed; z-index: 1080; pointer-events: none; background: rgba(15,23,42,.9); color: #fff; font-size: 12px; padding: 4px 8px; border-radius: 4px; opacity: 0; transition: opacity .1s; white-space: nowrap; }
@@ -66,6 +80,12 @@
     .wf-escala .faixa::before { content: "← "; }
     .wf-legenda span.cor { display: inline-block; width: 22px; height: 12px; border-radius: 2px; margin-right: 6px; vertical-align: -2px; border: 1px solid rgba(0,0,0,.15); }
     .wf-conflito { font-size: 12px; padding: 4px 6px; border-radius: 4px; background: #fff7ed; border: 1px solid #fed7aa; margin-bottom: 4px; }
+    /* AP iluminado (clicado ou apontado na lista) */
+    @keyframes wf-pulso { 0% { box-shadow: 0 0 0 0 rgba(250,204,21,.9); } 100% { box-shadow: 0 0 0 18px rgba(250,204,21,0); } }
+    .wf-ap.foco .ponto { animation: wf-pulso 1s ease-out 3; border-color: #d97706; }
+    .wf-ap.foco .nome, .wf-ap.realce .nome { display: inline; }
+    .wf-ap.realce .ponto { border-color: #d97706; box-shadow: 0 0 0 3px rgba(250,204,21,.7); }
+    .wf-ap.foco, .wf-ap.realce { z-index: 9; }
     .wf-toast { position: fixed; right: 20px; bottom: 20px; z-index: 1090; padding: 9px 14px; border-radius: 6px; color: #fff; font-size: 13px; background: #198754; opacity: 0; transform: translateY(10px); transition: opacity .2s, transform .2s; pointer-events: none; }
     .wf-toast.show { opacity: 1; transform: none; }
     .wf-toast.err { background: #dc3545; }
@@ -146,6 +166,7 @@
 </div>
 
 <div class="wf-layout">
+    <div class="wf-principal">
     <div id="viewport" data-foco-altura>
         <div id="panzoom-target" style="position: relative; width: 100%; transform-origin: 0 0; cursor: grab; --escala-marcadores: {{ $planta->escala_marcadores ?? 1 }};">
             <div class="planta-moldura" style="{{ $recorte['moldura'] }}">
@@ -161,6 +182,7 @@
         </div>
     </div>
 
+    </div>
     <div class="wf-lado" data-foco-altura>
         <div class="card" id="wf-editor" style="display: none;">
             <div class="card-body">
@@ -290,6 +312,7 @@
         </div>
     </div>
 </div>
+
 </div>
 <div class="wf-tip" id="wf-tip"></div>
 <div class="wf-toast" id="wf-toast"></div>
@@ -754,11 +777,10 @@
             el.style.setProperty('--az', (ap.azimute || 0) + 'deg');
             const canal = banda === '2g' ? ap.canal_2g : ap.canal_5g;
             el.innerHTML = `<div class="seta"><span class="girar" title="Arraste para girar"></span></div>
-                <div class="corpo"><div class="icone"><i class="fas fa-wifi"></i></div>
-                <div class="rotulo"></div></div>`;
+                <div class="ponto"><i class="fas fa-wifi"></i></div>
+                <div class="etiqueta"><div class="rotulo"><span class="nome"></span></div></div>`;
             const rot = el.querySelector('.rotulo');
-            rot.textContent = ap.nome;
-            if (ap.patrimonio) el.title = `${ap.nome} · patrimônio ${ap.patrimonio}`;
+            rot.querySelector('.nome').textContent = ap.nome + (ap.patrimonio ? ` · pat. ${ap.patrimonio}` : '');
             const ch = document.createElement('span');
             ch.className = 'canal';
             ch.style.background = corCanal(canal);
@@ -818,8 +840,9 @@
         const mover = (ev) => {
             if (!moveu && Math.hypot(ev.clientX - ini.x, ev.clientY - ini.y) < 4) return;
             moveu = true;
+            if (!girando) el.classList.add('arrastando');
             if (girando) {
-                const c = el.querySelector('.icone').getBoundingClientRect();
+                const c = el.querySelector('.ponto').getBoundingClientRect();
                 const ang = Math.atan2(ev.clientX - (c.left + c.width / 2), -(ev.clientY - (c.top + c.height / 2))) * 180 / Math.PI;
                 ap.azimute = (Math.round(ang) + 360) % 360;
                 el.style.setProperty('--az', ap.azimute + 'deg');
@@ -834,6 +857,7 @@
         const soltar = () => {
             document.removeEventListener('pointermove', mover);
             document.removeEventListener('pointerup', soltar);
+            el.classList.remove('arrastando');
             panzoom.setOptions({ disablePan: false });
             if (!moveu) { selecionar(ap.id); return; }
             salvarAp(ap, girando ? { azimute: ap.azimute } : { planta_id: PLANTA_ID, x: +ap.x.toFixed(4), y: +ap.y.toFixed(4) });
@@ -867,7 +891,7 @@
         const li = e.target.closest('li');
         if (!li) return;
         const ap = APS.find(a => a.id === Number(li.dataset.id));
-        if (PUBLICO) return;
+        if (PUBLICO) { iluminarAp(ap.id); return; }
         if (ap.planta === PLANTA_ID && ap.x !== null) selecionar(ap.id);
         else toast('Arraste o AP para o lugar dele na planta.');
     });
@@ -1062,6 +1086,24 @@
         toast(r.ok ? 'Ajustes da planta salvos.' : 'Erro ao salvar os ajustes.', !r.ok);
     });
 
+    // ===================== Lista lateral ilumina o AP na planta (sem zoom) =====================
+    const marcadorDe = id => marcasAps.querySelector(`.wf-ap[data-id="${id}"]`);
+    $('wf-lista').addEventListener('mouseover', e => {
+        const li = e.target.closest('li');
+        marcasAps.querySelectorAll('.wf-ap.realce').forEach(m => m.classList.remove('realce'));
+        if (li) marcadorDe(li.dataset.id)?.classList.add('realce');
+    });
+    $('wf-lista').addEventListener('mouseleave', () => marcasAps.querySelectorAll('.wf-ap.realce').forEach(m => m.classList.remove('realce')));
+    function iluminarAp(id) {
+        const el = marcadorDe(id);
+        if (!el) return;
+        marcasAps.querySelectorAll('.wf-ap.foco').forEach(m => m.classList.remove('foco'));
+        void el.offsetWidth;                    // reinicia a animação se clicar de novo
+        el.classList.add('foco');
+        clearTimeout(iluminarAp._t);
+        iluminarAp._t = setTimeout(() => el.classList.remove('foco'), 3500);
+    }
+
     function tudo() { desenharAps(); desenharLista(); recalcular(); atualizarConflitos(); }
 
     // ===================== Início =====================
@@ -1073,7 +1115,7 @@
             }
         };
         ajustarQuadro();
-        panzoom = Panzoom(alvo, { maxScale: 15, minScale: 0.2, startScale: 1 });
+        panzoom = Panzoom(alvo, { maxScale: 15, minScale: 0.2, startScale: 1, origin: '0 0' });
         // escala que faz a planta inteira caber no quadro, centralizada
         const enquadrar = () => {
             const s = Math.min(1, viewport.clientWidth / alvo.offsetWidth, viewport.clientHeight / alvo.offsetHeight);
