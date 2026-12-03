@@ -14,6 +14,9 @@ use App\Http\Controllers\PlantaController;
 use App\Http\Controllers\PlantaPercursoController;
 use App\Http\Controllers\ModeloSwitchController;
 use App\Http\Controllers\ConexaoController;
+use App\Http\Controllers\TipoApController;
+use App\Http\Controllers\ApController;
+use App\Http\Controllers\PlantaWifiController;
 
 Route::get('/',[IndexController::class,'index'])->name('home');
 
@@ -103,6 +106,31 @@ Route::put('/tipo-portas/{tipoPorta}', [TipoPortaController::class, 'update'])->
 Route::delete('/tipo-portas/{tipoPorta}', [TipoPortaController::class, 'destroy'])->name('tipo-portas.destroy');
 
 // Tipo Portas de Switch
+// Wi-Fi: visualização pública (sem login)
+Route::get('/wifi/plantas/{planta}/imagem', [PlantaWifiController::class, 'imagem'])->name('wifi.planta.imagem');
+Route::get('/wifi/{predio}/{planta?}', [PlantaWifiController::class, 'publico'])->name('wifi.publico');
+
+// Wi-Fi: APs do prédio e mapa de cobertura das plantas
+Route::get('/predios/{predio}/wifi', [ApController::class, 'index'])->name('predios.wifi');
+Route::get('/predios/{predio}/aps/create', [ApController::class, 'create'])->name('aps.create');
+Route::post('/predios/{predio}/aps', [ApController::class, 'store'])->name('aps.store');
+Route::get('/aps/{ap}/edit', [ApController::class, 'edit'])->name('aps.edit');
+Route::put('/aps/{ap}', [ApController::class, 'update'])->name('aps.update');
+Route::delete('/aps/{ap}', [ApController::class, 'destroy'])->name('aps.destroy');
+Route::put('/aps/{ap}/posicao', [ApController::class, 'posicionar'])->name('aps.posicionar');
+Route::get('/plantas/{planta}/wifi', [PlantaWifiController::class, 'show'])->name('plantas.wifi');
+Route::put('/plantas/{planta}/wifi', [PlantaWifiController::class, 'config'])->name('plantas.wifi.config');
+Route::get('/plantas/{planta}/escala', [PlantaWifiController::class, 'escala'])->name('plantas.escala');
+Route::put('/plantas/{planta}/escala', [PlantaWifiController::class, 'salvarEscala'])->name('plantas.escala.salvar');
+
+// Tipos de AP (Wi-Fi)
+Route::get('/tipos-ap', [TipoApController::class, 'index'])->name('tipos-ap.index');
+Route::get('/tipos-ap/create', [TipoApController::class, 'create'])->name('tipos-ap.create');
+Route::post('/tipos-ap', [TipoApController::class, 'store'])->name('tipos-ap.store');
+Route::get('/tipos-ap/{tipoAp}/edit', [TipoApController::class, 'edit'])->name('tipos-ap.edit');
+Route::put('/tipos-ap/{tipoAp}', [TipoApController::class, 'update'])->name('tipos-ap.update');
+Route::delete('/tipos-ap/{tipoAp}', [TipoApController::class, 'destroy'])->name('tipos-ap.destroy');
+
 Route::get('/tipo-portas-switch', [TipoPortaSwitchController::class, 'index'])->name('tipo-portas-switch.index');
 Route::get('/tipo-portas-switch/create', [TipoPortaSwitchController::class, 'create'])->name('tipo-portas-switch.create');
 Route::post('/tipo-portas-switch', [TipoPortaSwitchController::class, 'store'])->name('tipo-portas-switch.store');

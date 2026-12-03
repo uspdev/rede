@@ -12,7 +12,7 @@ class PredioController extends Controller
     {
         Gate::authorize('admin');
         return view('predios.index',[
-            'predios' => Predio::withCount(['salas', 'plantas', 'telecomRooms'])
+            'predios' => Predio::withCount(['salas', 'plantas', 'telecomRooms', 'aps'])
                 ->orderBy('nome')
                 ->get(),
         ]);
@@ -36,7 +36,7 @@ class PredioController extends Controller
     {
         Gate::authorize('admin');
         return view('predios.show', [
-            'predio' => $predio->loadCount(['salas', 'plantas', 'telecomRooms', 'racks']),
+            'predio' => $predio->loadCount(['salas', 'plantas', 'telecomRooms', 'racks', 'aps']),
         ]);
     }
 

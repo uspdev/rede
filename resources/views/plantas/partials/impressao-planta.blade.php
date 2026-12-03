@@ -44,6 +44,7 @@
             ->values(),
         'percursos' => $percursos->map->paraJs()->values(),
         'temPontos' => $markers->isNotEmpty(),
+        'escalaM' => $planta->temEscala() ? $planta->escala_m_por_unidade : null,
     ];
 @endphp
 
@@ -70,7 +71,7 @@
         </div>
         <table>
             <thead>
-                <tr><th style="width: 14mm;">Nº</th><th style="width: 40mm;">Tipo</th><th>Descrição / comentário</th></tr>
+                <tr><th style="width: 14mm;">Nº</th><th style="width: 40mm;">Tipo</th><th>Descrição / comentário</th>@if($planta->temEscala())<th class="num" style="width: 26mm;">Comprimento</th>@endif</tr>
             </thead>
             <tbody>
                 @foreach($percursos as $i => $percurso)
@@ -82,15 +83,18 @@
                             {{ $t['nome'] }}
                         </td>
                         <td>{{ $percurso->descricao ?: '—' }}</td>
+                        @if($planta->temEscala())
+                            <td class="num">{{ number_format($planta->comprimentoMetros($percurso->pontos ?? []) ?? 0, 1, ',', '.') }} m</td>
+                        @endif
                     </tr>
                 @endforeach
             </tbody>
             <tfoot>
                 <tr>
-                    <td colspan="3">
+                    <td colspan="{{ $planta->temEscala() ? 4 : 3 }}">
                         Total: {{ $percursos->count() }} percurso(s)
                         @foreach($percursos->groupBy('tipo') as $tipo => $grupo)
-                            · {{ \App\Models\PlantaPercurso::TIPOS[$tipo]['nome'] ?? $tipo }}: {{ $grupo->count() }}
+                            · {{ \App\Models\PlantaPercurso::TIPOS[$tipo]['nome'] ?? $tipo }}: {{ $grupo->count() }}@if($planta->temEscala()) ({{ number_format($grupo->sum(fn ($p) => $planta->comprimentoMetros($p->pontos ?? []) ?? 0), 1, ',', '.') }} m)@endif
                         @endforeach
                     </td>
                 </tr>

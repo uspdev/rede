@@ -2,6 +2,45 @@
 
 @section('content')
 
+@if($prediosWifi->isNotEmpty())
+<style>
+    .wifi-home { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; margin-bottom: 8px; }
+    .wifi-card { border: 1px solid #e3e6ea; border-radius: 10px; overflow: hidden; background: #fff; display: flex; flex-direction: column; transition: box-shadow .15s, transform .15s; }
+    .wifi-card:hover { box-shadow: 0 .5rem 1.2rem rgba(0,0,0,.12); transform: translateY(-2px); }
+    .wifi-card .miniatura { display: block; height: 140px; background: #f8fafc center/contain no-repeat; border-bottom: 1px solid #eef0f2; position: relative; }
+    .wifi-card .miniatura img { width: 100%; height: 100%; object-fit: contain; padding: 6px; }
+    .wifi-card .miniatura .selo { position: absolute; right: 8px; top: 8px; background: #1d4ed8; color: #fff; border-radius: 999px; padding: 2px 9px; font-size: 12px; font-weight: 600; }
+    .wifi-card .corpo { padding: 10px 12px; }
+    .wifi-card .corpo h5 { font-size: 1rem; margin: 0 0 6px; }
+    .wifi-card .corpo h5 a { color: inherit; text-decoration: none; }
+    .wifi-card .plantas { display: flex; flex-wrap: wrap; gap: 4px; }
+    .wifi-card .plantas a { font-size: 12px; border: 1px solid #cbd5e1; border-radius: 999px; padding: 1px 9px; text-decoration: none; color: #1e293b; }
+    .wifi-card .plantas a:hover { background: #e0ecff; border-color: #0d6efd; }
+</style>
+<h4 class="mt-3 text-uppercase"><i class="fas fa-wifi"></i> Wi-Fi: cobertura por prédio</h4>
+<p class="text-muted small mb-2">Clique num prédio ou numa planta para ver os access points, os nomes das salas e a cobertura estimada.</p>
+<div class="wifi-home">
+    @foreach($prediosWifi as $p)
+        @php $primeira = $p->plantas->first(); @endphp
+        <div class="wifi-card">
+            <a class="miniatura" href="{{ route('wifi.publico', ['predio' => $p]) }}" title="Ver o Wi-Fi do prédio {{ $p->nome }}">
+                <img src="{{ route('wifi.planta.imagem', ['planta' => $primeira]) }}" alt="Planta {{ $primeira->name }}" loading="lazy">
+                <span class="selo"><i class="fas fa-wifi"></i> {{ $p->aps_count }} AP{{ $p->aps_count === 1 ? '' : 's' }}</span>
+            </a>
+            <div class="corpo">
+                <h5><a href="{{ route('wifi.publico', ['predio' => $p]) }}">Prédio: {{ $p->nome }}</a></h5>
+                <div class="plantas">
+                    @foreach($p->plantas as $planta)
+                        <a href="{{ route('wifi.publico', ['predio' => $p, 'planta' => $planta]) }}">{{ $planta->name }}</a>
+                    @endforeach
+                </div>
+            </div>
+        </div>
+    @endforeach
+</div>
+<hr class="my-4">
+@endif
+
 @forelse($predios as $predio)
     <h4 class="mt-4 text-uppercase">Prédio: {{ $predio->nome }}</h4>
 

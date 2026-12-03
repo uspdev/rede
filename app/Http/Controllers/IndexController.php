@@ -14,7 +14,14 @@ class IndexController extends Controller
             'telecomRooms.racks.equipamentos' => fn ($q) => $q->orderBy('ordem'),
         ])->orderBy('nome')->get();
 
-        return view('index',['predios' => $predios]);
+        // Wi-Fi (público): prédios que têm planta, com as plantas e a quantidade de APs
+        $prediosWifi = Predio::whereHas('plantas')
+            ->with(['plantas' => fn ($q) => $q->orderBy('name')])
+            ->withCount('aps')
+            ->orderBy('nome')
+            ->get();
+
+        return view('index', ['predios' => $predios, 'prediosWifi' => $prediosWifi]);
 
     }
 }

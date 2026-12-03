@@ -8,7 +8,7 @@
     .predio-card .predio-nome a { color: inherit; text-decoration: none; }
     .predio-card .predio-nome a:hover { text-decoration: underline; }
     .predio-card .predio-desc { color: #6c757d; font-size: .875rem; min-height: 1.3em; }
-    .predio-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+    .predio-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
     .predio-stat { background: #f5f7f9; border-radius: 8px; padding: 8px 4px; text-align: center; text-decoration: none; color: inherit; transition: background .12s, box-shadow .12s; }
     .predio-stat:hover { background: #e3f3f6; box-shadow: inset 0 0 0 1px #1094ab; color: inherit; }
     .predio-stat strong { display: block; font-size: 1.2rem; line-height: 1.1; }
@@ -56,6 +56,9 @@
                             </a>
                             <a href="{{ route('plantas.index', ['predio' => $predio]) }}" class="predio-stat" title="Plantas baixas">
                                 <i class="fas fa-map"></i><strong>{{ $predio->plantas_count }}</strong><span>Plantas</span>
+                            </a>
+                            <a href="{{ route('predios.wifi', ['predio' => $predio]) }}" class="predio-stat" title="Wi-Fi: access points e cobertura">
+                                <i class="fas fa-wifi"></i><strong>{{ $predio->aps_count }}</strong><span>Wi-Fi (APs)</span>
                             </a>
                         </div>
                     </div>

@@ -47,6 +47,12 @@
                         <a href="{{ route('plantas.percursos', ['planta' => $planta]) }}" class="btn btn-primary btn-sm">
                             <i class="fas fa-route"></i> Infraestrutura
                         </a>
+                        <a href="{{ route('plantas.escala', ['planta' => $planta]) }}" class="btn btn-primary btn-sm" title="Definir a escala real (dois pontos + distância) e medir">
+                            <i class="fas fa-ruler-combined"></i> Escala{{ $planta->temEscala() ? '' : ' (definir)' }}
+                        </a>
+                        <a href="{{ route('plantas.wifi', ['planta' => $planta]) }}" class="btn btn-primary btn-sm" title="Posicionar APs e ver a cobertura Wi-Fi">
+                            <i class="fas fa-wifi"></i> Wi-Fi
+                        </a>
                         <form action="{{ route('plantas.destroy', ['predio' => $planta->predio_id, 'planta' => $planta]) }}" method="post" class="d-inline">
                             @csrf
                             @method('delete')

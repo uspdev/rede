@@ -12,7 +12,7 @@
 @include('predios.partials.cabecalho', ['aba' => 'show'])
 
 <div class="row g-3">
-    <div class="col-md-4">
+    <div class="col-md-6 col-lg-3">
         <a href="{{ route('predios.trs', ['predio' => $predio]) }}" class="card shadow-sm secao-tile h-100">
             <div class="card-body text-center">
                 <div class="icone"><i class="fas fa-door-closed"></i></div>
@@ -22,7 +22,7 @@
             </div>
         </a>
     </div>
-    <div class="col-md-4">
+    <div class="col-md-6 col-lg-3">
         <a href="{{ route('predios.salas', ['predio' => $predio]) }}" class="card shadow-sm secao-tile h-100">
             <div class="card-body text-center">
                 <div class="icone"><i class="fas fa-door-open"></i></div>
@@ -32,13 +32,23 @@
             </div>
         </a>
     </div>
-    <div class="col-md-4">
+    <div class="col-md-6 col-lg-3">
         <a href="{{ route('plantas.index', ['predio' => $predio]) }}" class="card shadow-sm secao-tile h-100">
             <div class="card-body text-center">
                 <div class="icone"><i class="fas fa-map"></i></div>
                 <div class="numero mt-2">{{ $predio->plantas_count }}</div>
                 <div class="rotulo">Plantas baixas</div>
                 <small class="text-muted d-block mt-2">Enviar plantas e marcar pontos</small>
+            </div>
+        </a>
+    </div>
+    <div class="col-md-6 col-lg-3">
+        <a href="{{ route('predios.wifi', ['predio' => $predio]) }}" class="card shadow-sm secao-tile h-100">
+            <div class="card-body text-center">
+                <div class="icone"><i class="fas fa-wifi"></i></div>
+                <div class="numero mt-2">{{ $predio->aps_count }}</div>
+                <div class="rotulo">Wi-Fi (access points)</div>
+                <small class="text-muted d-block mt-2">Cadastrar APs e ver a cobertura estimada nas plantas</small>
             </div>
         </a>
     </div>

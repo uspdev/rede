@@ -9,6 +9,9 @@ class Planta extends Model
 {
     protected $casts = [
         'recorte' => 'array',
+        'calibracao' => 'array',
+        'wifi_config' => 'array',
+        'escala_m_por_unidade' => 'float',
         'escala_marcadores' => 'float',
         'public' => 'boolean',
     ];
@@ -37,6 +40,66 @@ class Planta extends Model
     public function percursos()
     {
         return $this->hasMany(PlantaPercurso::class);
+    }
+
+    /** Ajustes padrão do mapa de calor (alvenaria/bloco comum) */
+    public const WIFI_PADRAO = [
+        'parede_2g' => 8,    // dB por parede em 2,4 GHz
+        'parede_5g' => 12,   // dB por parede em 5 GHz
+        'limiar' => 200,     // 0-255: quão escuro um traço precisa ser para contar como parede
+        'tamanho_minimo' => 0.8, // m: traços soltos menores que isso (texto, símbolos) não são parede
+        'expoente' => 2.2,   // expoente de perda com a distância (2 = espaço livre)
+        'perda_cliente' => 6,  // dB: antena do celular/notebook, corpo da pessoa e margem de projeto
+        'so_dentro' => true, // não pinta a área fora do prédio
+    ];
+
+    public function aps()
+    {
+        return $this->hasMany(Ap::class);
+    }
+
+    public function wifiConfig(): array
+    {
+        return array_merge(self::WIFI_PADRAO, array_intersect_key($this->wifi_config ?? [], self::WIFI_PADRAO));
+    }
+
+    /** A planta tem escala real definida? */
+    public function temEscala(): bool
+    {
+        return $this->escala_m_por_unidade > 0;
+    }
+
+    /** Distância em metros entre dois pontos dados em % da imagem (null sem escala) */
+    public function metrosEntre(float $x1, float $y1, float $x2, float $y2): ?float
+    {
+        if (!$this->temEscala()) {
+            return null;
+        }
+        [, , $w, $h] = $this->viewBox();
+        return hypot(($x2 - $x1) / 100 * $w, ($y2 - $y1) / 100 * $h) * $this->escala_m_por_unidade;
+    }
+
+    /** Comprimento em metros de uma polilinha [[x, y], ...] em % (null sem escala) */
+    public function comprimentoMetros(array $pontos): ?float
+    {
+        if (!$this->temEscala() || count($pontos) < 2) {
+            return null;
+        }
+        $total = 0;
+        for ($i = 1; $i < count($pontos); $i++) {
+            $total += $this->metrosEntre($pontos[$i - 1][0], $pontos[$i - 1][1], $pontos[$i][0], $pontos[$i][1]);
+        }
+        return $total;
+    }
+
+    /** Largura e altura da planta inteira em metros (null sem escala) */
+    public function dimensoesMetros(): ?array
+    {
+        if (!$this->temEscala()) {
+            return null;
+        }
+        [, , $w, $h] = $this->viewBox();
+        return [$w * $this->escala_m_por_unidade, $h * $this->escala_m_por_unidade];
     }
 
     /**

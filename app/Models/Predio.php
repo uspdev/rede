@@ -32,6 +32,11 @@ class Predio extends Model
         return $this->hasMany(Equipamento::class);
     }
 
+    public function aps()
+    {
+        return $this->hasMany(Ap::class);
+    }
+
     public function plantas()
     {
         return $this->hasMany(Planta::class);

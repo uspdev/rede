@@ -31,6 +31,11 @@ $menu = [
                 'url' => config('app.url') . '/modelo-switches',
                 'can' => 'admin',
             ],
+            [
+                'text' => '<i class="fas fa-wifi"></i> Tipos de AP',
+                'url' => config('app.url') . '/tipos-ap',
+                'can' => 'admin',
+            ],
         ],
     ],
 ];

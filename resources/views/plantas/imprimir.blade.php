@@ -394,8 +394,24 @@
         });
 
         if (opcoes.grade) desenharGrade(P, svg, opcoes.grade.cols, opcoes.grade.lins);
+        if (P.escalaM) barraDeEscala(P, svg, R, unidade);
 
         return svg;
+    }
+
+    // Barra de escala (metros) no canto inferior esquerdo, com ~1/6 da largura da folha
+    function barraDeEscala(P, svg, R, unidade) {
+        const alvoM = R.w * P.escalaM / 6;
+        const passos = [0.5, 1, 2, 5, 10, 20, 25, 50, 100, 200, 500];
+        const m = passos.reduce((a, b) => Math.abs(b - alvoM) < Math.abs(a - alvoM) ? b : a);
+        const comp = m / P.escalaM;                     // em unidades do desenho
+        const x = R.x0 + R.w * 0.03, y = R.y1 - R.h * 0.04, alt = unidade * 0.35;
+        const g = el('g', {}, svg);
+        el('rect', { x: x - unidade * 0.4, y: y - unidade * 1.6, width: comp + unidade * 0.8, height: unidade * 2.3, fill: 'rgba(255,255,255,.85)' }, g);
+        el('rect', { x, y: y - alt, width: comp / 2, height: alt, fill: '#0f172a' }, g);
+        el('rect', { x: x + comp / 2, y: y - alt, width: comp / 2, height: alt, fill: '#fff', stroke: '#0f172a', 'stroke-width': alt * 0.15 }, g);
+        const t = el('text', { x: x + comp / 2, y: y - alt * 1.6, 'text-anchor': 'middle', 'font-size': unidade * 0.8, 'font-family': 'Arial, sans-serif', 'font-weight': 'bold', fill: '#0f172a' }, g);
+        t.textContent = `${String(m).replace('.', ',')} m`;
     }
 
     const nomeFolha = (col, lin) => String.fromCharCode(65 + col) + (lin + 1); // A1, B1, ..., A2...

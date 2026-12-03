@@ -100,6 +100,13 @@
 
     <!-- Viewport fixa para conter o zoom -->
     <div id="viewport" style="position: relative; width: 100%; height: 75vh; overflow: hidden; border: 1px solid #ccc; background-color: #f8fafc; border-radius: 6px;" class="mb-4">
+        @if($planta->temEscala())
+            {{-- barra de escala: acompanha o zoom --}}
+            <div id="barra-escala" style="position: absolute; left: 12px; bottom: 12px; z-index: 40; background: rgba(255,255,255,.9); border-radius: 4px; padding: 4px 8px 6px; font: 600 11px/1 system-ui, sans-serif; color: #0f172a; box-shadow: 0 1px 3px rgba(0,0,0,.2); pointer-events: none;">
+                <div id="barra-escala-texto" style="text-align: center; margin-bottom: 3px;"></div>
+                <div id="barra-escala-barra" style="height: 6px; border: 1.5px solid #0f172a; background: linear-gradient(90deg, #0f172a 50%, #fff 50%);"></div>
+            </div>
+        @endif
 
         <!-- Target do Panzoom -->
         @php $recorte = $planta->estilosRecorte(); @endphp
@@ -252,6 +259,21 @@
         setTimeout(() => { panzoom.reset(); }, 50);
 
         viewport.addEventListener('wheel', panzoom.zoomWithWheel);
+
+        // Barra de escala: metros "redondos" que ocupem ~120 px na tela, no zoom atual
+        const ESCALA_M = @json($planta->temEscala() ? $planta->escala_m_por_unidade : null);
+        const LARGURA_UN = @json($planta->viewBox()[2]);
+        if (ESCALA_M) {
+            const atualizarBarra = () => {
+                const pxPorMetro = svgImage.getBoundingClientRect().width / (LARGURA_UN * ESCALA_M);
+                const passos = [0.5, 1, 2, 5, 10, 20, 25, 50, 100, 200];
+                const m = passos.reduce((a, b) => Math.abs(b * pxPorMetro - 120) < Math.abs(a * pxPorMetro - 120) ? b : a);
+                document.getElementById('barra-escala-barra').style.width = (m * pxPorMetro) + 'px';
+                document.getElementById('barra-escala-texto').textContent = String(m).replace('.', ',') + ' m';
+            };
+            panzoomTarget.addEventListener('panzoomchange', atualizarBarra);
+            setTimeout(atualizarBarra, 120);
+        }
 
         document.getElementById('btnZoomIn').addEventListener('click', panzoom.zoomIn);
         document.getElementById('btnZoomOut').addEventListener('click', panzoom.zoomOut);

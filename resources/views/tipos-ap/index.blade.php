@@ -1,0 +1,54 @@
+@extends('main')
+
+@section('content')
+<div class="card">
+    <div class="card-header bg-usp">
+        <div class="d-flex justify-content-between align-items-center">
+            <h1 class="h4 mb-0 text-dark"><i class="fas fa-wifi"></i> Tipos de AP</h1>
+            <a href="{{ route('tipos-ap.create') }}" class="btn btn-success"><i class="fas fa-plus"></i> Novo tipo</a>
+        </div>
+    </div>
+    <div class="card-body">
+        <p class="text-muted small">Parâmetros de rádio de cada modelo de access point, usados para estimar a cobertura no mapa de calor das plantas.</p>
+        @if($tipos->isEmpty())
+            <div class="alert alert-info">Nenhum tipo de AP cadastrado. O primeiro já vem preenchido com o RUCKUS R650.</div>
+        @else
+            <div class="table-responsive">
+                <table class="table table-hover align-middle">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Modelo</th>
+                            <th class="text-end">Potência 2,4 / 5 GHz</th>
+                            <th class="text-end">Ganho</th>
+                            <th class="text-end">Sensibilidade</th>
+                            <th class="text-end">APs</th>
+                            <th width="150px">Ações</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach($tipos as $tipo)
+                            <tr>
+                                <td><strong>{{ $tipo->fabricante }} {{ $tipo->nome }}</strong></td>
+                                <td class="text-end">{{ $tipo->potencia_2g }} / {{ $tipo->potencia_5g }} dBm</td>
+                                <td class="text-end">{{ $tipo->ganho_2g }} / {{ $tipo->ganho_5g }} dBi</td>
+                                <td class="text-end">{{ $tipo->sensibilidade_2g }} / {{ $tipo->sensibilidade_5g }} dBm</td>
+                                <td class="text-end">{{ $tipo->aps_count }}</td>
+                                <td>
+                                    <div class="d-flex gap-1">
+                                        <a href="{{ route('tipos-ap.edit', ['tipoAp' => $tipo]) }}" class="btn btn-warning btn-sm">Editar</a>
+                                        <form action="{{ route('tipos-ap.destroy', ['tipoAp' => $tipo]) }}" method="POST" class="d-inline">
+                                            @csrf
+                                            @method('DELETE')
+                                            <button type="submit" class="btn btn-danger btn-sm" onclick="return confirm('Excluir o tipo de AP {{ $tipo->nome }}?')">Excluir</button>
+                                        </form>
+                                    </div>
+                                </td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+        @endif
+    </div>
+</div>
+@endsection

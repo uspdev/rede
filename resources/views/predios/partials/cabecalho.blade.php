@@ -5,6 +5,7 @@
         'trs' => ['Telecommunications Rooms', 'fa-door-closed', route('predios.trs', ['predio' => $predio])],
         'salas' => ['Salas/Ambientes', 'fa-door-open', route('predios.salas', ['predio' => $predio])],
         'plantas' => ['Plantas', 'fa-map', route('plantas.index', ['predio' => $predio])],
+        'wifi' => ['Wi-Fi', 'fa-wifi', route('predios.wifi', ['predio' => $predio])],
     ];
 @endphp
 <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-2">
