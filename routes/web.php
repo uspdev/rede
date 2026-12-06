@@ -17,6 +17,10 @@ use App\Http\Controllers\ConexaoController;
 use App\Http\Controllers\TipoApController;
 use App\Http\Controllers\ApController;
 use App\Http\Controllers\PlantaWifiController;
+use App\Http\Controllers\EquipamentoController;
+use App\Http\Controllers\FileController;
+use App\Http\Controllers\RedeController;
+use App\Http\Controllers\DhcpController;
 
 Route::get('/',[IndexController::class,'index'])->name('home');
 
@@ -175,3 +179,34 @@ Route::put('/patch-panels/{patchPanel}/atualizar-tipo-porta/{sala}', [PatchPanel
 // Conexões (patch cords) entre portas de switch e portas de patch panel
 Route::post('/conexoes', [ConexaoController::class, 'store'])->name('conexoes.store');
 Route::delete('/conexoes/{conexao}', [ConexaoController::class, 'destroy'])->name('conexoes.destroy');
+
+// Equipamentos (MAC/IP para o DHCP) — vindos do copaco
+Route::get('/equipamentos', [EquipamentoController::class, 'index'])->name('equipamentos.index');
+Route::get('/equipamentos/exportar', [EquipamentoController::class, 'exportar'])->name('equipamentos.exportar');
+Route::get('/equipamentos/create', [EquipamentoController::class, 'create'])->name('equipamentos.create');
+Route::post('/equipamentos', [EquipamentoController::class, 'store'])->name('equipamentos.store');
+Route::get('/equipamentos/{equipamento}', [EquipamentoController::class, 'show'])->name('equipamentos.show');
+Route::get('/equipamentos/{equipamento}/edit', [EquipamentoController::class, 'edit'])->name('equipamentos.edit');
+Route::put('/equipamentos/{equipamento}', [EquipamentoController::class, 'update'])->name('equipamentos.update');
+Route::delete('/equipamentos/{equipamento}', [EquipamentoController::class, 'destroy'])->name('equipamentos.destroy');
+// Anexos dos equipamentos
+Route::post('/equipamentos/{equipamento}/files', [FileController::class, 'store'])->name('files.store');
+Route::get('/files/{file}', [FileController::class, 'show'])->name('files.show');
+Route::delete('/files/{file}', [FileController::class, 'destroy'])->name('files.destroy');
+
+// Redes (subnets do DHCP)
+Route::get('/redes', [RedeController::class, 'index'])->name('redes.index');
+Route::get('/redes/create', [RedeController::class, 'create'])->name('redes.create');
+Route::get('/redes/migrar', [RedeController::class, 'migrarForm'])->name('redes.migrar');
+Route::post('/redes/migrar', [RedeController::class, 'migrar'])->name('redes.migrar.store');
+Route::post('/redes', [RedeController::class, 'store'])->name('redes.store');
+Route::get('/redes/{rede}', [RedeController::class, 'show'])->name('redes.show');
+Route::get('/redes/{rede}/edit', [RedeController::class, 'edit'])->name('redes.edit');
+Route::put('/redes/{rede}', [RedeController::class, 'update'])->name('redes.update');
+Route::delete('/redes/{rede}', [RedeController::class, 'destroy'])->name('redes.destroy');
+
+// Configurações do DHCP e geração do dhcpd.conf / Kea
+Route::get('/config', [DhcpController::class, 'index'])->name('config.index');
+Route::post('/config', [DhcpController::class, 'salvar'])->name('config.salvar');
+Route::get('/config/dhcpd.conf', [DhcpController::class, 'dhcpdConf'])->name('config.dhcpd');
+Route::get('/config/kea.json', [DhcpController::class, 'keaJson'])->name('config.kea');

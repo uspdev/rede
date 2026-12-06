@@ -8,6 +8,21 @@ $menu = [
         'can' => 'user',
     ],
     [
+        'text' => '<i class="fas fa-desktop"></i> Equipamentos',
+        'url' => config('app.url') . '/equipamentos',
+        'can' => 'admin',
+    ],
+    [
+        'text' => '<i class="fas fa-sitemap"></i> Redes',
+        'can' => 'admin',
+        'submenu' => [
+            ['text' => 'Listar', 'url' => config('app.url') . '/redes', 'can' => 'admin'],
+            ['text' => 'Cadastrar', 'url' => config('app.url') . '/redes/create', 'can' => 'admin'],
+            ['text' => 'Migrar equipamentos entre redes', 'url' => config('app.url') . '/redes/migrar', 'can' => 'admin'],
+            ['text' => 'Configurações do DHCP', 'url' => config('app.url') . '/config', 'can' => 'admin'],
+        ],
+    ],
+    [
         'text' => '<i class="fas fa-building"></i> Prédios',
         'url' => config('app.url') . '/predios',
         'can' => 'admin',
