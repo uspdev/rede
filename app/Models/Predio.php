@@ -27,9 +27,9 @@ class Predio extends Model
         return $this->hasMany(Rack::class);
     }
 
-    public function equipamentos()
+    public function networkSwitches()
     {
-        return $this->hasMany(Equipamento::class);
+        return $this->hasMany(NetworkSwitch::class);
     }
 
     public function aps()

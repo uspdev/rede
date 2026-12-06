@@ -46,7 +46,7 @@
                             </tr>
                         </thead>
                         @php
-                            $conexoesPorPorta = $patchPanel->conexoes()->with('equipamento')->get()->keyBy('porta_patch_panel');
+                            $conexoesPorPorta = $patchPanel->conexoes()->with('networkSwitch')->get()->keyBy('porta_patch_panel');
                         @endphp
                         <tbody>
                             @foreach(range(1, $patchPanel->qtde_portas) as $porta)
@@ -61,7 +61,7 @@
                                 data-comentario="{{ $vinculo?->pivot->comentario }}"
                                 data-tamanho="{{ $vinculo?->pivot->tamanho }}"
                                 data-marcada="{{ $vinculo?->pivot->planta_id ? 1 : 0 }}"
-                                data-switch="{{ $conexao ? ($conexao->equipamento?->hostname . ' · porta ' . $conexao->porta_equipamento) : '' }}">
+                                data-switch="{{ $conexao ? ($conexao->networkSwitch?->hostname . ' · porta ' . $conexao->porta_switch) : '' }}">
                                 <td><strong>{{ $porta }}</strong></td>
                                 <td>
                                     @if($vinculo)
@@ -100,7 +100,7 @@
                                 <td>
                                     @if($conexao)
                                         <i class="fas fa-link text-success"></i>
-                                        {{ $conexao->equipamento?->hostname }} · porta {{ $conexao->porta_equipamento }}
+                                        {{ $conexao->networkSwitch?->hostname }} · porta {{ $conexao->porta_switch }}
                                     @else
                                         <span class="text-muted">—</span>
                                     @endif

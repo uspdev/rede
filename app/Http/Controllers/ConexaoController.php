@@ -3,7 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Conexao;
-use App\Models\Equipamento;
+use App\Models\NetworkSwitch;
 use App\Models\PatchPanel;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -15,27 +15,27 @@ class ConexaoController extends Controller
         Gate::authorize('admin');
 
         $data = $request->validate([
-            'equipamento_id' => 'required|integer|exists:equipamentos,id',
-            'porta_equipamento' => 'required|integer|min:1',
+            'network_switch_id' => 'required|integer|exists:network_switches,id',
+            'porta_switch' => 'required|integer|min:1',
             'patch_panel_id' => 'required|integer|exists:patch_panels,id',
             'porta_patch_panel' => 'required|integer|min:1',
         ]);
 
-        $equipamento = Equipamento::with('modeloSwitch')->findOrFail($data['equipamento_id']);
+        $switch = NetworkSwitch::with('modeloSwitch')->findOrFail($data['network_switch_id']);
         $patchPanel = PatchPanel::findOrFail($data['patch_panel_id']);
 
-        $totalEquip = (int) ($equipamento->modeloSwitch?->qtde_portas ?: 24);
-        if ($data['porta_equipamento'] > $totalEquip) {
-            return response()->json(['message' => "O switch {$equipamento->hostname} tem apenas {$totalEquip} portas."], 422);
+        $totalSwitch = (int) ($switch->modeloSwitch?->qtde_portas ?: 24);
+        if ($data['porta_switch'] > $totalSwitch) {
+            return response()->json(['message' => "O switch {$switch->hostname} tem apenas {$totalSwitch} portas."], 422);
         }
         if ($data['porta_patch_panel'] > $patchPanel->qtde_portas) {
             return response()->json(['message' => "O patch panel {$patchPanel->nome} tem apenas {$patchPanel->qtde_portas} portas."], 422);
         }
 
-        $ocupadaEquip = Conexao::where('equipamento_id', $equipamento->id)
-            ->where('porta_equipamento', $data['porta_equipamento'])->exists();
-        if ($ocupadaEquip) {
-            return response()->json(['message' => "A porta {$data['porta_equipamento']} de {$equipamento->hostname} já está conectada."], 422);
+        $ocupadaSwitch = Conexao::where('network_switch_id', $switch->id)
+            ->where('porta_switch', $data['porta_switch'])->exists();
+        if ($ocupadaSwitch) {
+            return response()->json(['message' => "A porta {$data['porta_switch']} de {$switch->hostname} já está conectada."], 422);
         }
 
         $ocupadaPP = Conexao::where('patch_panel_id', $patchPanel->id)

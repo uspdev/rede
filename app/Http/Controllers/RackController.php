@@ -9,7 +9,7 @@ use App\Models\TelecomRoom;
 use App\Models\Conexao;
 use App\Models\PatchPanelSala;
 use App\Models\PatchPanel;
-use App\Models\Equipamento;
+use App\Models\NetworkSwitch;
 use App\Http\Requests\RackRequest;
 use Illuminate\Support\Facades\Gate;
 
@@ -70,7 +70,7 @@ class RackController extends Controller
     {
         Gate::authorize('admin');
 
-        if ($rack->patchPanels->isNotEmpty() || $rack->equipamentos->isNotEmpty()) {
+        if ($rack->patchPanels->isNotEmpty() || $rack->networkSwitches->isNotEmpty()) {
             session()->flash('alert-danger', "Não foi possível excluir o rack {$rack->nome}: ele ainda tem patch panels ou switches. Exclua ou mova-os antes.");
             return back();
         }
@@ -129,11 +129,11 @@ class RackController extends Controller
     private function dadosConferencia(Rack $rack): array
     {
         $patchPanels = $rack->patchPanels()->get();
-        $switches = $rack->equipamentos()->with('modeloSwitch', 'portasSwitch.tipo')->get();
+        $switches = $rack->networkSwitches()->with('modeloSwitch', 'portasSwitch.tipo')->get();
 
         // Conexões que envolvem este rack (dos dois lados)
-        $conexoes = Conexao::with('equipamento.portasSwitch.tipo', 'patchPanel.rack')
-            ->where(fn ($q) => $q->whereIn('equipamento_id', $switches->pluck('id'))
+        $conexoes = Conexao::with('networkSwitch.portasSwitch.tipo', 'patchPanel.rack')
+            ->where(fn ($q) => $q->whereIn('network_switch_id', $switches->pluck('id'))
                 ->orWhereIn('patch_panel_id', $patchPanels->pluck('id')))
             ->get();
 
@@ -148,7 +148,7 @@ class RackController extends Controller
             'patchPanels' => $patchPanels,
             'switches' => $switches,
             'conexoesPP' => $conexoes->keyBy(fn ($c) => $c->patch_panel_id . ':' . $c->porta_patch_panel),
-            'conexoesSW' => $conexoes->keyBy(fn ($c) => $c->equipamento_id . ':' . $c->porta_equipamento),
+            'conexoesSW' => $conexoes->keyBy(fn ($c) => $c->network_switch_id . ':' . $c->porta_switch),
             'vinculos' => $vinculos,
         ];
     }
@@ -168,14 +168,14 @@ class RackController extends Controller
 
         $request->validate([
             'itens' => 'required|array',
-            'itens.*.tipo' => 'required|in:equipamento,patchpanel',
+            'itens.*.tipo' => 'required|in:switch,patchpanel',
             'itens.*.id' => 'required|integer',
             'itens.*.ordem' => 'required|integer',
         ]);
 
         foreach ($request->itens as $item) {
-            if ($item['tipo'] === 'equipamento') {
-                Equipamento::where('id', $item['id'])->where('rack_id', $rack->id)
+            if ($item['tipo'] === 'switch') {
+                NetworkSwitch::where('id', $item['id'])->where('rack_id', $rack->id)
                     ->update(['ordem' => $item['ordem']]);
             } else {
                 PatchPanel::where('id', $item['id'])->where('rack_id', $rack->id)

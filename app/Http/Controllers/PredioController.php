@@ -47,7 +47,7 @@ class PredioController extends Controller
         return view('predios.trs', [
             'predio' => $predio,
             'trs' => $predio->telecomRooms()
-                ->with(['racks' => fn ($q) => $q->withCount('equipamentos', 'patchPanels')->orderBy('nome')])
+                ->with(['racks' => fn ($q) => $q->withCount('networkSwitches', 'patchPanels')->orderBy('nome')])
                 ->orderBy('nome')
                 ->get(),
             // racks que (ainda) não estão em nenhuma TR

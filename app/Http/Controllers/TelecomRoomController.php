@@ -35,7 +35,7 @@ class TelecomRoomController extends Controller
         Gate::authorize('admin');
         return view('telecom-rooms.show', [
             'tr' => $telecomRoom->load('predio'),
-            'racks' => $telecomRoom->racks()->withCount('equipamentos', 'patchPanels')->orderBy('nome')->get(),
+            'racks' => $telecomRoom->racks()->withCount('networkSwitches', 'patchPanels')->orderBy('nome')->get(),
         ]);
     }
 

@@ -4,9 +4,9 @@
     das portas desenhadas em racks.partials.equipment e racks.partials.patch_panel.
 --}}
 @php
-    $conexoesRack = \App\Models\Conexao::with('equipamento', 'patchPanel')
+    $conexoesRack = \App\Models\Conexao::with('networkSwitch', 'patchPanel')
         ->where(function ($q) use ($rack) {
-            $q->whereIn('equipamento_id', $rack->equipamentos()->pluck('id'))
+            $q->whereIn('network_switch_id', $rack->networkSwitches()->pluck('id'))
               ->orWhereIn('patch_panel_id', $rack->patchPanels()->pluck('id'));
         })
         ->get()
@@ -312,7 +312,7 @@
     const svg = document.createElementNS(SVGNS, 'svg');
     svg.setAttribute('class', 'net-cabos');
     root.appendChild(svg);
-    let swCabos = null; // id do switch selecionado (apenas um equipamento por vez)
+    let swCabos = null; // id do switch selecionado (apenas um switch por vez)
     let ppCabos = null; // id do patch panel selecionado
 
     // Coordenadas relativas ao conteúdo de #net-diagramas (considera a rolagem horizontal)
@@ -654,8 +654,8 @@
         const pp = a.dataset.kind === 'pp' ? a : b;
         try {
             const data = await api('POST', URL_CONEXOES, {
-                equipamento_id: Number(sw.dataset.dev),
-                porta_equipamento: Number(sw.dataset.porta),
+                network_switch_id: Number(sw.dataset.dev),
+                porta_switch: Number(sw.dataset.porta),
                 patch_panel_id: Number(pp.dataset.dev),
                 porta_patch_panel: Number(pp.dataset.porta),
             });
@@ -896,7 +896,7 @@
     });
 
     // ---------- Formulário do tipo da porta do switch ----------
-    const URL_EQUIP = @json(url('/equipamentos'));
+    const URL_SWITCH = @json(url('/switches'));
     const fundoSw = document.getElementById('ps-fundo');
     const erroSw = document.getElementById('ps-erro');
     let portaSwAtual = null, tipoSwSel = '';
@@ -929,7 +929,7 @@
         if (!portaSwAtual) return;
         this.disabled = true;
         try {
-            await api('PUT', `${URL_EQUIP}/${portaSwAtual.dataset.dev}/porta/${portaSwAtual.dataset.porta}/tipo`, {
+            await api('PUT', `${URL_SWITCH}/${portaSwAtual.dataset.dev}/porta/${portaSwAtual.dataset.porta}/tipo`, {
                 tipo_porta_switch_id: tipoSwSel ? Number(tipoSwSel) : null,
             });
             window.location.reload();

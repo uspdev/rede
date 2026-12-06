@@ -63,14 +63,14 @@
                         @endcan
                     </div>
                     <ul class="list-group list-group-flush">
-                        @forelse($rack->equipamentos as $equipamento)
+                        @forelse($rack->networkSwitches as $switch)
                             <li class="list-group-item py-1">
                                 @can('admin')
-                                    <a href="{{ route('equipamentos.show', ['equipamento' => $equipamento]) }}">
-                                        {{ $equipamento->hostname }}
+                                    <a href="{{ route('switches.show', ['switch' => $switch]) }}">
+                                        {{ $switch->hostname }}
                                     </a>
                                 @else
-                                    {{ $equipamento->hostname }}
+                                    {{ $switch->hostname }}
                                 @endcan
                             </li>
                         @empty

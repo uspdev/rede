@@ -4,7 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 
-class Equipamento extends Model
+class NetworkSwitch extends Model
 {
     protected $fillable = [
         'hostname',

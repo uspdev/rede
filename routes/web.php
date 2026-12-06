@@ -2,7 +2,7 @@
 
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\IndexController;
-use App\Http\Controllers\EquipamentoController;
+use App\Http\Controllers\NetworkSwitchController;
 use App\Http\Controllers\PredioController;
 use App\Http\Controllers\SalaController;
 use App\Http\Controllers\RackController;
@@ -84,17 +84,17 @@ Route::get('/patch-panels/{patchPanel}/excluir', [PatchPanelController::class, '
 Route::put('/patch-panels/{patchPanel}', [PatchPanelController::class, 'update'])->name('patch-panels.update');
 Route::delete('/patch-panels/{patchPanel}', [PatchPanelController::class, 'destroy'])->name('patch-panels.destroy');
 
-// Equipamentos
-Route::get('/equipamentos/create', [EquipamentoController::class, 'create'])->name('equipamentos.create');
-Route::post('/equipamentos', [EquipamentoController::class, 'store'])->name('equipamentos.store');
-Route::get('/equipamentos/{equipamento}', [EquipamentoController::class, 'show'])->name('equipamentos.show');
-Route::get('/equipamentos/{equipamento}/edit', [EquipamentoController::class, 'edit'])->name('equipamentos.edit');
-Route::get('/equipamentos/{equipamento}/excluir', [EquipamentoController::class, 'confirmarExclusao'])->name('equipamentos.excluir');
-Route::put('/equipamentos/{equipamento}', [EquipamentoController::class, 'update'])->name('equipamentos.update');
+// Switches
+Route::get('/switches/create', [NetworkSwitchController::class, 'create'])->name('switches.create');
+Route::post('/switches', [NetworkSwitchController::class, 'store'])->name('switches.store');
+Route::get('/switches/{switch}', [NetworkSwitchController::class, 'show'])->name('switches.show');
+Route::get('/switches/{switch}/edit', [NetworkSwitchController::class, 'edit'])->name('switches.edit');
+Route::get('/switches/{switch}/excluir', [NetworkSwitchController::class, 'confirmarExclusao'])->name('switches.excluir');
+Route::put('/switches/{switch}', [NetworkSwitchController::class, 'update'])->name('switches.update');
 // Tipo de uma porta do switch (JSON; tipo_porta_switch_id vazio remove o tipo)
-Route::put('/equipamentos/{equipamento}/porta/{porta}/tipo', [EquipamentoController::class, 'salvarTipoPorta'])->whereNumber('porta')->name('equipamentos.porta.tipo');
-Route::put('/equipamentos/{equipamento}/portas/tipo', [EquipamentoController::class, 'salvarTipoPortas'])->name('equipamentos.portas.tipo');
-Route::delete('/equipamentos/{equipamento}', [EquipamentoController::class, 'destroy'])->name('equipamentos.destroy');
+Route::put('/switches/{switch}/porta/{porta}/tipo', [NetworkSwitchController::class, 'salvarTipoPorta'])->whereNumber('porta')->name('switches.porta.tipo');
+Route::put('/switches/{switch}/portas/tipo', [NetworkSwitchController::class, 'salvarTipoPortas'])->name('switches.portas.tipo');
+Route::delete('/switches/{switch}', [NetworkSwitchController::class, 'destroy'])->name('switches.destroy');
 
 // Tipo Portas
 Route::get('/tipo-portas', [TipoPortaController::class, 'index'])->name('tipo-portas.index');

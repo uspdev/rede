@@ -3,7 +3,7 @@
 namespace App\Support;
 
 use App\Models\Conexao;
-use App\Models\Equipamento;
+use App\Models\NetworkSwitch;
 use App\Models\ModeloSwitch;
 use App\Models\PatchPanel;
 use App\Models\PatchPanelSala;
@@ -23,29 +23,29 @@ class PortasEmUso
             ->where('patch_panel_id', $patchPanel->id)
             ->orderByDesc('porta')
             ->first();
-        $conexao = Conexao::with('equipamento')
+        $conexao = Conexao::with('networkSwitch')
             ->where('patch_panel_id', $patchPanel->id)
             ->orderByDesc('porta_patch_panel')
             ->first();
 
         $candidatos = array_filter([
             $vinculo ? ['porta' => (int) $vinculo->porta, 'motivo' => 'vinculada à sala/ambiente ' . ($vinculo->sala?->nome ?? '?')] : null,
-            $conexao ? ['porta' => (int) $conexao->porta_patch_panel, 'motivo' => 'com patch cord para o switch ' . ($conexao->equipamento?->hostname ?? '?') . ' porta ' . $conexao->porta_equipamento] : null,
+            $conexao ? ['porta' => (int) $conexao->porta_patch_panel, 'motivo' => 'com patch cord para o switch ' . ($conexao->networkSwitch?->hostname ?? '?') . ' porta ' . $conexao->porta_switch] : null,
         ]);
 
         return $candidatos ? collect($candidatos)->sortByDesc('porta')->first() : null;
     }
 
     /** Switch: patch cord para patch panel. (Tipo de porta não bloqueia.) */
-    public static function switch(Equipamento $equipamento): ?array
+    public static function switch(NetworkSwitch $switch): ?array
     {
         $conexao = Conexao::with('patchPanel')
-            ->where('equipamento_id', $equipamento->id)
-            ->orderByDesc('porta_equipamento')
+            ->where('network_switch_id', $switch->id)
+            ->orderByDesc('porta_switch')
             ->first();
 
         return $conexao ? [
-            'porta' => (int) $conexao->porta_equipamento,
+            'porta' => (int) $conexao->porta_switch,
             'motivo' => 'com patch cord para o patch panel ' . ($conexao->patchPanel?->nome ?? '?') . ' porta ' . $conexao->porta_patch_panel,
         ] : null;
     }
@@ -53,14 +53,14 @@ class PortasEmUso
     /** Modelo de switch: a maior porta em uso entre todos os switches desse modelo. */
     public static function modelo(ModeloSwitch $modelo): ?array
     {
-        $conexao = Conexao::with('equipamento', 'patchPanel')
-            ->whereIn('equipamento_id', $modelo->equipamentos()->pluck('id'))
-            ->orderByDesc('porta_equipamento')
+        $conexao = Conexao::with('networkSwitch', 'patchPanel')
+            ->whereIn('network_switch_id', $modelo->networkSwitches()->pluck('id'))
+            ->orderByDesc('porta_switch')
             ->first();
 
         return $conexao ? [
-            'porta' => (int) $conexao->porta_equipamento,
-            'motivo' => 'do switch ' . ($conexao->equipamento?->hostname ?? '?') . ' está com patch cord para o patch panel '
+            'porta' => (int) $conexao->porta_switch,
+            'motivo' => 'do switch ' . ($conexao->networkSwitch?->hostname ?? '?') . ' está com patch cord para o patch panel '
                 . ($conexao->patchPanel?->nome ?? '?') . ' porta ' . $conexao->porta_patch_panel,
         ] : null;
     }

@@ -258,7 +258,7 @@ class PatchPanelController extends Controller
             ->get();
 
         $conexoes = $patchPanel->conexoes()
-            ->with('equipamento.rack')
+            ->with('networkSwitch.rack')
             ->orderBy('porta_patch_panel')
             ->get();
 

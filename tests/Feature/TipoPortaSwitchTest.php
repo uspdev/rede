@@ -2,7 +2,7 @@
 
 namespace Tests\Feature;
 
-use App\Models\Equipamento;
+use App\Models\NetworkSwitch;
 use App\Models\ModeloSwitch;
 use App\Models\Predio;
 use App\Models\Rack;
@@ -63,33 +63,33 @@ class TipoPortaSwitchTest extends TestCase
         $tr = \App\Models\TelecomRoom::create(['predio_id' => $predio->id, 'nome' => 'TR 1']);
         $rack = Rack::create(['nome' => 'Rack Teste', 'telecom_room_id' => $tr->id, 'user_id' => $admin->id]);
         $modelo = ModeloSwitch::create(['nome' => 'Modelo Teste', 'fabricante' => 'X', 'qtde_portas' => 24, 'user_id' => $admin->id]);
-        $equip = Equipamento::create(['hostname' => 'sw-teste', 'ip' => '10.0.0.250', 'rack_id' => $rack->id, 'modelo_switch_id' => $modelo->id, 'user_id' => $admin->id]);
+        $sw = NetworkSwitch::create(['hostname' => 'sw-teste', 'ip' => '10.0.0.250', 'rack_id' => $rack->id, 'modelo_switch_id' => $modelo->id, 'user_id' => $admin->id]);
         $tipo = TipoPortaSwitch::create(['nome' => 'Teste Uplink', 'cor' => '#ff0000', 'vlan' => 10]);
 
-        $this->putJson("/equipamentos/{$equip->id}/porta/1/tipo", ['tipo_porta_switch_id' => $tipo->id])
+        $this->putJson("/switches/{$sw->id}/porta/1/tipo", ['tipo_porta_switch_id' => $tipo->id])
             ->assertOk()->assertJsonPath('tipo.vlan', 10);
-        $this->assertSame($tipo->id, PortaSwitch::where('equipamento_id', $equip->id)->where('porta', 1)->value('tipo_porta_switch_id'));
+        $this->assertSame($tipo->id, PortaSwitch::where('network_switch_id', $sw->id)->where('porta', 1)->value('tipo_porta_switch_id'));
 
         // tipo em uso não pode ser removido
         $this->delete("/tipo-portas-switch/{$tipo->id}");
         $this->assertNotNull($tipo->fresh());
 
-        $this->get("/equipamentos/{$equip->id}")->assertOk()->assertSee('Teste Uplink');
-        $this->get("/racks/{$equip->rack_id}")->assertOk()->assertSee('Teste Uplink');
+        $this->get("/switches/{$sw->id}")->assertOk()->assertSee('Teste Uplink');
+        $this->get("/racks/{$sw->rack_id}")->assertOk()->assertSee('Teste Uplink');
 
         // porta inexistente
-        $this->putJson("/equipamentos/{$equip->id}/porta/9999/tipo", ['tipo_porta_switch_id' => $tipo->id])->assertStatus(422);
+        $this->putJson("/switches/{$sw->id}/porta/9999/tipo", ['tipo_porta_switch_id' => $tipo->id])->assertStatus(422);
 
-        $this->putJson("/equipamentos/{$equip->id}/porta/1/tipo", ['tipo_porta_switch_id' => null])->assertOk();
-        $this->assertFalse(PortaSwitch::where('equipamento_id', $equip->id)->where('porta', 1)->exists());
+        $this->putJson("/switches/{$sw->id}/porta/1/tipo", ['tipo_porta_switch_id' => null])->assertOk();
+        $this->assertFalse(PortaSwitch::where('network_switch_id', $sw->id)->where('porta', 1)->exists());
 
         $this->delete("/tipo-portas-switch/{$tipo->id}");
         $this->assertNull($tipo->fresh());
 
-        // excluir o equipamento leva junto os tipos das portas
+        // excluir o switch leva junto os tipos das portas
         $tipo2 = TipoPortaSwitch::create(['nome' => 'Teste Acesso']);
-        PortaSwitch::create(['equipamento_id' => $equip->id, 'porta' => 2, 'tipo_porta_switch_id' => $tipo2->id]);
-        $this->delete("/equipamentos/{$equip->id}", ['confirmo' => '1'])->assertRedirect();
-        $this->assertFalse(PortaSwitch::where('equipamento_id', $equip->id)->exists());
+        PortaSwitch::create(['network_switch_id' => $sw->id, 'porta' => 2, 'tipo_porta_switch_id' => $tipo2->id]);
+        $this->delete("/switches/{$sw->id}", ['confirmo' => '1'])->assertRedirect();
+        $this->assertFalse(PortaSwitch::where('network_switch_id', $sw->id)->exists());
     }
 }

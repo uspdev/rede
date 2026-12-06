@@ -3,7 +3,7 @@
 namespace App\Console\Commands;
 
 use Illuminate\Console\Command;
-use App\Models\Equipamento;
+use App\Models\NetworkSwitch;
 use App\Models\Predio;
 use App\Models\Rack;
 
@@ -29,7 +29,7 @@ class MigrarLocaisParaPredios extends Command
     public function handle()
     {
         // Primeiro, migramos os locais para prédios
-        $locaisUnicos = Equipamento::select('local')
+        $locaisUnicos = NetworkSwitch::select('local')
             ->distinct()
             ->whereNotNull('local')
             ->get()
@@ -48,7 +48,7 @@ class MigrarLocaisParaPredios extends Command
             $this->info("Prédio '{$local}' criado ou encontrado (ID: {$predio->id})");
 
             // Agora migramos as positions (racks) para este prédio
-            $positionsUnicas = Equipamento::where('local', $local)
+            $positionsUnicas = NetworkSwitch::where('local', $local)
                 ->select('position')
                 ->distinct()
                 ->whereNotNull('position')
@@ -67,15 +67,15 @@ class MigrarLocaisParaPredios extends Command
 
                 $this->info("  Rack '{$position}' criado ou encontrado (ID: {$rack->id})");
 
-                // Atualiza os equipamentos com os IDs corretos
-                $atualizados = Equipamento::where('local', $local)
+                // Atualiza os switches com os IDs corretos
+                $atualizados = NetworkSwitch::where('local', $local)
                     ->where('position', $position)
                     ->update([
                         'predio_id' => $predio->id,
                         'rack_id' => $rack->id
                     ]);
 
-                $this->info("    {$atualizados} equipamentos atualizados para Prédio: {$predio->id}, Rack: {$rack->id}");
+                $this->info("    {$atualizados} switches atualizados para Prédio: {$predio->id}, Rack: {$rack->id}");
             }
         }
 

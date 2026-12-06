@@ -20,7 +20,7 @@
             <form action="{{ route('racks.destroy', ['rack' => $rack]) }}" method="POST" class="d-inline">
                 @csrf
                 @method('DELETE')
-                @php $temItens = $rack->patchPanels->isNotEmpty() || $rack->equipamentos->isNotEmpty(); @endphp
+                @php $temItens = $rack->patchPanels->isNotEmpty() || $rack->networkSwitches->isNotEmpty(); @endphp
                 <button type="submit" class="btn btn-outline-danger"
                         @if($temItens) title="Para excluir, primeiro remova os patch panels e switches deste rack"
                         onclick="alert('O rack {{ $rack->nome }} ainda tem patch panels ou switches. Exclua ou mova-os antes de excluir o rack.'); return false;"
@@ -101,13 +101,13 @@
                     <div class="card-header bg-light d-flex justify-content-between align-items-center">
                         <h2 class="h5 mb-0">Switches</h2>
                         @can('user')
-                        <a href="{{ route('equipamentos.create', ['rack_id' => $rack->id]) }}" class="btn btn-success btn-sm">
+                        <a href="{{ route('switches.create', ['rack_id' => $rack->id]) }}" class="btn btn-success btn-sm">
                             <i class="fas fa-plus"></i> Novo
                         </a>
                         @endcan
                     </div>
                     <div class="card-body">
-                        @if($rack->equipamentos->isEmpty())
+                        @if($rack->networkSwitches->isEmpty())
                         <div class="alert alert-info">Nenhum switch cadastrado neste rack.</div>
                         @else
                         <div class="table-responsive">
@@ -119,27 +119,27 @@
                                         <th width="180px">Ações</th>
                                     </tr>
                                 </thead>
-                                <tbody id="tbody-equipamentos" data-rack-id="{{ $rack->id }}">
-                                    @foreach($rack->equipamentos as $equipamento)
-                                    <tr data-id="{{ $equipamento->id }}">
+                                <tbody id="tbody-switches" data-rack-id="{{ $rack->id }}">
+                                    @foreach($rack->networkSwitches as $switch)
+                                    <tr data-id="{{ $switch->id }}">
                                         <td class="align-middle" style="cursor: grab;">
                                             <i class="fas fa-grip-vertical text-muted"></i>
                                         </td>
                                         <td>
-                                            <strong>{{ $equipamento->hostname }}</strong><br>
-                                            <small class="text-muted">{{ $equipamento->modeloSwitch?->nome ?? 'Sem modelo' }}</small><br>
+                                            <strong>{{ $switch->hostname }}</strong><br>
+                                            <small class="text-muted">{{ $switch->modeloSwitch?->nome ?? 'Sem modelo' }}</small><br>
                                         </td>
                                         <td>
                                             <div class="d-flex gap-2">
                                                 @can('admin')
-                                                <a href="{{ route('equipamentos.show', ['equipamento' => $equipamento]) }}" class="btn btn-info btn-sm">
+                                                <a href="{{ route('switches.show', ['switch' => $switch]) }}" class="btn btn-info btn-sm">
                                                     Ver
                                                 </a>
                                                 @endcan
-                                                <a href="{{ route('equipamentos.edit', ['equipamento' => $equipamento]) }}" class="btn btn-warning btn-sm">
+                                                <a href="{{ route('switches.edit', ['switch' => $switch]) }}" class="btn btn-warning btn-sm">
                                                     Editar
                                                 </a>
-                                                <a href="{{ route('equipamentos.excluir', ['equipamento' => $equipamento]) }}" class="btn btn-danger btn-sm">
+                                                <a href="{{ route('switches.excluir', ['switch' => $switch]) }}" class="btn btn-danger btn-sm">
                                                     Excluir
                                                 </a>
                                             </div>
@@ -242,17 +242,17 @@
                         <div class="rk-canal esq"></div><div class="rk-trilho esq"></div>
                         <div class="rk-trilho dir"></div><div class="rk-canal dir"></div>
                         @include('racks.partials.patch_panel', ['parte' => 'unidades'])
-                        @if($rack->patchPanels->isNotEmpty() && $rack->equipamentos->isNotEmpty())
+                        @if($rack->patchPanels->isNotEmpty() && $rack->networkSwitches->isNotEmpty())
                             <div class="rk-separador"></div>
                         @endif
-                        @if($rack->equipamentos->isNotEmpty())
+                        @if($rack->networkSwitches->isNotEmpty())
                             {{-- legenda dos switches, numa faixa logo antes do primeiro switch --}}
                             <div class="rk-u rk-legenda">
                                 @include('racks.partials.equipment', ['parte' => 'legenda'])
                             </div>
                         @endif
                         @include('racks.partials.equipment', ['parte' => 'unidades'])
-                        @if($rack->patchPanels->isEmpty() && $rack->equipamentos->isEmpty())
+                        @if($rack->patchPanels->isEmpty() && $rack->networkSwitches->isEmpty())
                             <div class="text-muted small text-center position-relative" style="z-index: 1;">Rack vazio.</div>
                         @endif
                     </div>
@@ -334,7 +334,7 @@ function initTableSortable(tbodyId, tipo) {
 }
 
 document.addEventListener('DOMContentLoaded', function() {
-    initTableSortable('tbody-equipamentos', 'equipamento');
+    initTableSortable('tbody-switches', 'switch');
     initTableSortable('tbody-patchpanels', 'patchpanel');
 });
 </script>

@@ -39,7 +39,7 @@
                             <div class="card-body">
                                 <div class="fw-semibold"><i class="fas fa-server text-secondary me-1"></i> {{ $rack->nome }}</div>
                                 <small class="text-muted">
-                                    {{ $rack->equipamentos_count }} switch(es) · {{ $rack->patch_panels_count }} patch panel(s)
+                                    {{ $rack->network_switches_count }} switch(es) · {{ $rack->patch_panels_count }} patch panel(s)
                                 </small>
                             </div>
                         </a>

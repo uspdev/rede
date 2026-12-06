@@ -33,25 +33,25 @@ class Rack extends Model
         return $this->hasMany(PatchPanel::class)->orderBy('ordem');
     }
 
-    public function equipamentos()
+    public function networkSwitches()
     {
-        return $this->hasMany(Equipamento::class)->orderBy('ordem');
+        return $this->hasMany(NetworkSwitch::class)->orderBy('ordem');
     }
 
     public function itensVisualizacao(): array
     {
         $itens = [];
 
-        foreach ($this->equipamentos()->with('modeloSwitch')->orderBy('ordem')->get() as $eq) {
+        foreach ($this->networkSwitches()->with('modeloSwitch')->orderBy('ordem')->get() as $eq) {
             $itens[] = [
                 'id' => $eq->id,
-                'tipo_item' => 'equipamento',
+                'tipo_item' => 'switch',
                 'nome' => $eq->hostname,
                 'subtitulo' => $eq->modeloSwitch?->nome ?? 'Sem modelo',
                 'ordem' => $eq->ordem,
                 'cor' => $eq->cor_tipo,
                 'tipo' => $eq->tipo,
-                'url' => "/equipamentos/{$eq->id}",
+                'url' => "/switches/{$eq->id}",
                 'icone' => 'fa-network-wired',
             ];
         }

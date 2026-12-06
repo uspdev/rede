@@ -54,7 +54,7 @@
                                             <div class="col-md-6">
                                                 <a href="{{ route('racks.show', ['rack' => $rack]) }}" class="rack-item">
                                                     <span><i class="fas fa-server text-secondary me-1"></i> {{ $rack->nome }}</span>
-                                                    <small>{{ $rack->equipamentos_count }} sw · {{ $rack->patch_panels_count }} pp</small>
+                                                    <small>{{ $rack->network_switches_count }} sw · {{ $rack->patch_panels_count }} pp</small>
                                                 </a>
                                             </div>
                                         @endforeach

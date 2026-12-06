@@ -18,7 +18,7 @@ class Ap extends Model
         'nome', 'patrimonio', 'tipo_ap_id', 'predio_id',
         'planta_id', 'x', 'y', 'montagem', 'azimute', 'altura',
         'canal_2g', 'canal_5g', 'largura_2g', 'largura_5g', 'ajuste_potencia',
-        'patch_panel_id', 'porta_patch_panel', 'equipamento_id', 'porta_switch',
+        'patch_panel_id', 'porta_patch_panel', 'network_switch_id', 'porta_switch',
         'comentario', 'user_id',
     ];
 
@@ -49,9 +49,9 @@ class Ap extends Model
         return $this->belongsTo(PatchPanel::class);
     }
 
-    public function equipamento()
+    public function networkSwitch()
     {
-        return $this->belongsTo(Equipamento::class);
+        return $this->belongsTo(NetworkSwitch::class);
     }
 
     public function posicionado(): bool

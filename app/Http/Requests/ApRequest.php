@@ -4,7 +4,7 @@ namespace App\Http\Requests;
 
 use App\Models\Ap;
 use App\Models\Conexao;
-use App\Models\Equipamento;
+use App\Models\NetworkSwitch;
 use App\Models\PatchPanel;
 use App\Models\TipoAp;
 use Illuminate\Foundation\Http\FormRequest;
@@ -23,7 +23,7 @@ class ApRequest extends FormRequest
         if ($this->filled('patrimonio')) {
             $this->merge(['patrimonio' => trim($this->input('patrimonio'))]);
         }
-        foreach (['patrimonio', 'patch_panel_id', 'porta_patch_panel', 'equipamento_id', 'porta_switch', 'canal_2g', 'canal_5g', 'largura_2g', 'largura_5g'] as $campo) {
+        foreach (['patrimonio', 'patch_panel_id', 'porta_patch_panel', 'network_switch_id', 'porta_switch', 'canal_2g', 'canal_5g', 'largura_2g', 'largura_5g'] as $campo) {
             if ($this->input($campo) === '') {
                 $limpar[$campo] = null;
             }
@@ -50,8 +50,8 @@ class ApRequest extends FormRequest
             'ajuste_potencia' => ['required', 'numeric', Rule::in(array_keys(Ap::AJUSTES_POTENCIA))],
             'patch_panel_id' => 'nullable|exists:patch_panels,id',
             'porta_patch_panel' => 'nullable|required_with:patch_panel_id|integer|min:1',
-            'equipamento_id' => 'nullable|exists:equipamentos,id',
-            'porta_switch' => 'nullable|required_with:equipamento_id|integer|min:1',
+            'network_switch_id' => 'nullable|exists:network_switches,id',
+            'porta_switch' => 'nullable|required_with:network_switch_id|integer|min:1',
             'comentario' => 'nullable|string|max:255',
         ];
     }
@@ -87,7 +87,7 @@ class ApRequest extends FormRequest
             $apId = $this->route('ap')?->id;
             $pp = $this->input('patch_panel_id') ? PatchPanel::with('rack')->find($this->input('patch_panel_id')) : null;
             $ppPorta = (int) $this->input('porta_patch_panel');
-            $sw = $this->input('equipamento_id') ? Equipamento::with('modeloSwitch', 'rack')->find($this->input('equipamento_id')) : null;
+            $sw = $this->input('network_switch_id') ? NetworkSwitch::with('modeloSwitch', 'rack')->find($this->input('network_switch_id')) : null;
             $swPorta = (int) $this->input('porta_switch');
 
             if ($pp) {
@@ -102,10 +102,10 @@ class ApRequest extends FormRequest
 
             if ($sw) {
                 if ((int) $sw->rack?->predio_id !== $predioId) {
-                    $validator->errors()->add('equipamento_id', 'O switch precisa ser deste prédio.');
+                    $validator->errors()->add('network_switch_id', 'O switch precisa ser deste prédio.');
                 } elseif ($swPorta > ($totalSw = (int) ($sw->modeloSwitch?->qtde_portas ?: 24))) {
                     $validator->errors()->add('porta_switch', "O switch {$sw->hostname} tem apenas {$totalSw} portas.");
-                } elseif (Ap::where('equipamento_id', $sw->id)->where('porta_switch', $swPorta)->where('id', '!=', $apId)->exists()) {
+                } elseif (Ap::where('network_switch_id', $sw->id)->where('porta_switch', $swPorta)->where('id', '!=', $apId)->exists()) {
                     $validator->errors()->add('porta_switch', "A porta {$swPorta} do switch {$sw->hostname} já tem um AP.");
                 }
             }
@@ -113,9 +113,9 @@ class ApRequest extends FormRequest
             // Patch cord já cadastrado: o switch do AP tem que ser o mesmo do patch cord
             if ($pp && $sw && $validator->errors()->isEmpty()) {
                 $cabo = Conexao::where('patch_panel_id', $pp->id)->where('porta_patch_panel', $ppPorta)->first();
-                if ($cabo && ($cabo->equipamento_id !== $sw->id || $cabo->porta_equipamento !== $swPorta)) {
+                if ($cabo && ($cabo->network_switch_id !== $sw->id || $cabo->porta_switch !== $swPorta)) {
                     $validator->errors()->add('porta_switch',
-                        "A porta {$ppPorta} do patch panel {$pp->nome} já tem patch cord para o switch {$cabo->equipamento?->hostname}, porta {$cabo->porta_equipamento}. "
+                        "A porta {$ppPorta} do patch panel {$pp->nome} já tem patch cord para o switch {$cabo->networkSwitch?->hostname}, porta {$cabo->porta_switch}. "
                         . 'Deixe o switch em branco para usar esse, ou desconecte o patch cord antes.');
                 }
             }
@@ -126,11 +126,11 @@ class ApRequest extends FormRequest
     public function dados(): array
     {
         $d = $this->validated();
-        if (!empty($d['patch_panel_id']) && empty($d['equipamento_id'])) {
+        if (!empty($d['patch_panel_id']) && empty($d['network_switch_id'])) {
             $cabo = Conexao::where('patch_panel_id', $d['patch_panel_id'])->where('porta_patch_panel', $d['porta_patch_panel'])->first();
             if ($cabo) {
-                $d['equipamento_id'] = $cabo->equipamento_id;
-                $d['porta_switch'] = $cabo->porta_equipamento;
+                $d['network_switch_id'] = $cabo->network_switch_id;
+                $d['porta_switch'] = $cabo->porta_switch;
             }
         }
         return $d;

@@ -12,7 +12,7 @@ class PortaSwitch extends Model
     protected $table = 'portas_switch';
 
     protected $fillable = [
-        'equipamento_id',
+        'network_switch_id',
         'porta',
         'tipo_porta_switch_id',
         'user_id',
@@ -22,9 +22,9 @@ class PortaSwitch extends Model
         'porta' => 'integer',
     ];
 
-    public function equipamento()
+    public function networkSwitch()
     {
-        return $this->belongsTo(Equipamento::class);
+        return $this->belongsTo(NetworkSwitch::class);
     }
 
     public function tipo()

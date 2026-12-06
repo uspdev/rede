@@ -3,19 +3,19 @@
 @section('content')
 <div class="card">
   <div class="card-header bg-usp">
-    <span class="h4 mb-0 text-dark"><i class="fas fa-network-wired"></i> Editar Switch: {{ $equipamento->hostname }}</span>
+    <span class="h4 mb-0 text-dark"><i class="fas fa-network-wired"></i> Cadastrar Novo Switch</span>
   </div>
   <div class="card-body">
-    <div class="col-md-3">
-      <form action="{{ route('equipamentos.update', ['equipamento' => $equipamento]) }}" method="POST">
-        @csrf
-        @method('PUT')
+    <form action="{{ route('switches.store') }}" method="POST">
+      @csrf
+      <div class="col-md-3">
         <div class="mb-3">
           <label class="form-label">Rack *</label>
           <select name="rack_id" class="form-control">
+            <option value="">Selecione um rack</option>
             @foreach($racks as $rack)
-              <option value="{{ $rack->id }}" {{ old('rack_id', $equipamento->rack_id) == $rack->id ? 'selected' : '' }}>
-                {{ $rack->nome }} ({{ $rack->telecomRoom?->nome ? $rack->telecomRoom->nome . ' · ' : '' }}{{ $rack->predio->nome }})
+              <option value="{{ $rack->id }}" {{ (old('rack_id') ?? $rack_selecionado ?? '') == $rack->id ? 'selected' : '' }}>
+                  {{ $rack->nome }} ({{ $rack->telecomRoom?->nome ? $rack->telecomRoom->nome . ' · ' : '' }}{{ $rack->predio->nome }})
               </option>
             @endforeach
           </select>
@@ -27,7 +27,7 @@
             @foreach($modelos->groupBy('fabricante') as $fab => $lista)
               <optgroup label="{{ $fab }}">
                 @foreach($lista as $m)
-                  <option value="{{ $m->id }}" data-portas="{{ $m->qtde_portas }}" data-poe="{{ $m->qtde_portas_poe }}" {{ old('modelo_switch_id', $equipamento->modelo_switch_id) == $m->id ? 'selected' : '' }}>
+                  <option value="{{ $m->id }}" data-portas="{{ $m->qtde_portas }}" data-poe="{{ $m->qtde_portas_poe }}" {{ old('modelo_switch_id') == $m->id ? 'selected' : '' }}>
                     {{ $m->nome }} ({{ $m->qtde_portas }}p{{ $m->qtde_portas_poe > 0 ? ', '.$m->qtde_portas_poe.' PoE' : '' }})
                   </option>
                 @endforeach
@@ -38,22 +38,23 @@
         </div>
         <div class="mb-3">
           <label class="form-label">Hostname *</label>
-          <input type="text" name="hostname" class="form-control" value="{{ old('hostname', $equipamento->hostname) }}">
+          <input type="text" name="hostname" class="form-control" value="{{ old('hostname') }}" placeholder="Patrimônio">
         </div>
         <div class="mb-3">
           <label class="form-label">IP *</label>
-          <input type="text" name="ip" class="form-control" value="{{ old('ip', $equipamento->ip) }}">
+          <input type="text" name="ip" class="form-control" value="{{ old('ip') }}" placeholder="Ex: 192.168.1.10">
         </div>
         <div class="mb-3">
           <label class="form-label">Comentário</label>
-          <textarea name="comentario" class="form-control" rows="2">{{ old('comentario', $equipamento->comentario) }}</textarea>
+          <textarea name="comentario" class="form-control" rows="2">{{ old('comentario') }}</textarea>
         </div>
+        <input type="hidden" name="ordem" value="0">
         <div class="d-flex justify-content-end gap-2">
           <a href="{{ url()->previous() }}" class="btn btn-secondary">Cancelar</a>
-          <button type="submit" class="btn btn-success"><i class="fas fa-save"></i> Atualizar</button>
+          <button type="submit" class="btn btn-success"><i class="fas fa-save"></i> Salvar</button>
         </div>
-      </form>
-    </div>
+      </div>
+    </form>
   </div>
 </div>
 @endsection

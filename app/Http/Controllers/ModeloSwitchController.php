@@ -57,7 +57,7 @@ class ModeloSwitchController extends Controller
     {
         Gate::authorize('admin');
 
-        if ($modeloSwitch->equipamentos()->count() > 0) {
+        if ($modeloSwitch->networkSwitches()->count() > 0) {
             session()->flash('alert-danger', 'Não é possível remover: existem switches usando este modelo.');
             return back();
         }

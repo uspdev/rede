@@ -56,13 +56,13 @@
                     <div class="form-text" id="info-porta-pp"></div>
                 </div>
                 <div class="col-md-8">
-                    <label class="form-label" for="equipamento_id">Switch</label>
-                    <select class="form-select" id="equipamento_id" name="equipamento_id">
+                    <label class="form-label" for="network_switch_id">Switch</label>
+                    <select class="form-select" id="network_switch_id" name="network_switch_id">
                         <option value="">— pelo patch cord da porta / não informado —</option>
                         @foreach($switches->groupBy($grupoTr) as $grupo => $sws)
                             <optgroup label="{{ $grupo }}">
                                 @foreach($sws as $sw)
-                                    <option value="{{ $sw->id }}" @selected((int) old('equipamento_id', $ap->equipamento_id) === $sw->id)>{{ $sw->hostname }} ({{ (int) ($sw->modeloSwitch?->qtde_portas ?: 24) }} portas)</option>
+                                    <option value="{{ $sw->id }}" @selected((int) old('network_switch_id', $ap->network_switch_id) === $sw->id)>{{ $sw->hostname }} ({{ (int) ($sw->modeloSwitch?->qtde_portas ?: 24) }} portas)</option>
                                 @endforeach
                             </optgroup>
                         @endforeach
@@ -176,7 +176,7 @@
     const pp = document.getElementById('patch_panel_id');
     const ppPorta = document.getElementById('porta_patch_panel');
     const info = document.getElementById('info-porta-pp');
-    const sw = document.getElementById('equipamento_id');
+    const sw = document.getElementById('network_switch_id');
     const swPorta = document.getElementById('porta_switch');
 
     // Mostra a sala e o patch cord da porta escolhida; preenche o switch pelo patch cord

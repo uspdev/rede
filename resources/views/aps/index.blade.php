@@ -67,7 +67,7 @@
                                 <td class="text-center">{{ $ap->canal_2g === 0 ? 'Auto' : ($ap->canal_2g ?? '—') }}@if($ap->largura_2g)<br><small class="text-muted">{{ $ap->largura_2g }} MHz</small>@endif</td>
                                 <td class="text-center">{{ $ap->canal_5g === 0 ? 'Auto' : ($ap->canal_5g ?? '—') }}@if($ap->largura_5g)<br><small class="text-muted">{{ $ap->largura_5g }} MHz</small>@endif</td>
                                 <td>{!! $ap->patchPanel ? e($ap->patchPanel->rack?->nome . ' / ' . $ap->patchPanel->nome) . ' · <strong>' . $ap->porta_patch_panel . '</strong>' : '<span class="text-muted">—</span>' !!}</td>
-                                <td>{!! $ap->equipamento ? e($ap->equipamento->hostname) . ' · <strong>' . $ap->porta_switch . '</strong>' : '<span class="text-muted">—</span>' !!}</td>
+                                <td>{!! $ap->networkSwitch ? e($ap->networkSwitch->hostname) . ' · <strong>' . $ap->porta_switch . '</strong>' : '<span class="text-muted">—</span>' !!}</td>
                                 <td>
                                     <div class="d-flex gap-1">
                                         <a href="{{ route('aps.edit', ['ap' => $ap]) }}" class="btn btn-warning btn-sm">Editar</a>

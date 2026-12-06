@@ -4,7 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Ap;
 use App\Models\Conexao;
-use App\Models\Equipamento;
+use App\Models\NetworkSwitch;
 use App\Models\ModeloSwitch;
 use App\Models\PatchPanel;
 use App\Models\Planta;
@@ -51,11 +51,11 @@ class WifiTest extends TestCase
         return PatchPanel::create(['nome' => 'PP-WIFI', 'rack_id' => $this->rack->id, 'qtde_portas' => 24, 'user_id' => $this->admin->id]);
     }
 
-    private function switch(): Equipamento
+    private function switch(): NetworkSwitch
     {
         $modelo = ModeloSwitch::create(['nome' => 'SW 24', 'fabricante' => 'Teste', 'qtde_portas' => 24,
             'numeracao_portas' => 'horizontal', 'poe' => true, 'user_id' => $this->admin->id]);
-        return Equipamento::create(['hostname' => 'SW-WIFI', 'ip' => '10.255.255.250', 'rack_id' => $this->rack->id,
+        return NetworkSwitch::create(['hostname' => 'SW-WIFI', 'ip' => '10.255.255.250', 'rack_id' => $this->rack->id,
             'modelo_switch_id' => $modelo->id, 'user_id' => $this->admin->id]);
     }
 
@@ -78,29 +78,29 @@ class WifiTest extends TestCase
     {
         $pp = $this->patchPanel();
         $sw = $this->switch();
-        Conexao::create(['equipamento_id' => $sw->id, 'porta_equipamento' => 7, 'patch_panel_id' => $pp->id, 'porta_patch_panel' => 3]);
+        Conexao::create(['network_switch_id' => $sw->id, 'porta_switch' => 7, 'patch_panel_id' => $pp->id, 'porta_patch_panel' => 3]);
 
         $this->actingAs($this->admin)
-            ->post("/predios/{$this->predio->id}/aps", $this->dadosAp(['patch_panel_id' => $pp->id, 'porta_patch_panel' => 3, 'equipamento_id' => '', 'porta_switch' => '']))
+            ->post("/predios/{$this->predio->id}/aps", $this->dadosAp(['patch_panel_id' => $pp->id, 'porta_patch_panel' => 3, 'network_switch_id' => '', 'porta_switch' => '']))
             ->assertSessionHasNoErrors()
             ->assertRedirect(route('predios.wifi', ['predio' => $this->predio]));
 
         $this->assertDatabaseHas('aps', ['nome' => 'AP-T', 'predio_id' => $this->predio->id, 'patch_panel_id' => $pp->id,
-            'porta_patch_panel' => 3, 'equipamento_id' => $sw->id, 'porta_switch' => 7]);
+            'porta_patch_panel' => 3, 'network_switch_id' => $sw->id, 'porta_switch' => 7]);
     }
 
     public function test_valida_cabeamento_do_ap(): void
     {
         $pp = $this->patchPanel();
         $sw = $this->switch();
-        Conexao::create(['equipamento_id' => $sw->id, 'porta_equipamento' => 7, 'patch_panel_id' => $pp->id, 'porta_patch_panel' => 3]);
+        Conexao::create(['network_switch_id' => $sw->id, 'porta_switch' => 7, 'patch_panel_id' => $pp->id, 'porta_patch_panel' => 3]);
         $url = "/predios/{$this->predio->id}/aps";
 
         // porta além do total do switch
-        $this->actingAs($this->admin)->post($url, $this->dadosAp(['equipamento_id' => $sw->id, 'porta_switch' => 25]))
+        $this->actingAs($this->admin)->post($url, $this->dadosAp(['network_switch_id' => $sw->id, 'porta_switch' => 25]))
             ->assertSessionHasErrors('porta_switch');
         // switch diferente do patch cord da porta
-        $this->actingAs($this->admin)->post($url, $this->dadosAp(['patch_panel_id' => $pp->id, 'porta_patch_panel' => 3, 'equipamento_id' => $sw->id, 'porta_switch' => 8]))
+        $this->actingAs($this->admin)->post($url, $this->dadosAp(['patch_panel_id' => $pp->id, 'porta_patch_panel' => 3, 'network_switch_id' => $sw->id, 'porta_switch' => 8]))
             ->assertSessionHasErrors('porta_switch');
         // porta já usada por outro AP
         Ap::create($this->dadosAp(['nome' => 'AP-1', 'predio_id' => $this->predio->id, 'patch_panel_id' => $pp->id, 'porta_patch_panel' => 5]));

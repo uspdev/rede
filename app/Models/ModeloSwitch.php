@@ -20,9 +20,9 @@ class ModeloSwitch extends Model
         'user_id',
     ];
 
-    public function equipamentos()
+    public function networkSwitches()
     {
-        return $this->hasMany(Equipamento::class);
+        return $this->hasMany(NetworkSwitch::class);
     }
 
     public function user()

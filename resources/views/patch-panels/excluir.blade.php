@@ -107,12 +107,12 @@
                             <tr>
                                 <td><strong>{{ $conexao->porta_patch_panel }}</strong></td>
                                 <td>
-                                    {{ $conexao->equipamento->hostname ?? '—' }}
-                                    @if($conexao->equipamento?->rack && $conexao->equipamento->rack_id !== $patchPanel->rack_id)
-                                        <small class="text-muted">(rack {{ $conexao->equipamento->rack->nome }})</small>
+                                    {{ $conexao->networkSwitch->hostname ?? '—' }}
+                                    @if($conexao->networkSwitch?->rack && $conexao->networkSwitch->rack_id !== $patchPanel->rack_id)
+                                        <small class="text-muted">(rack {{ $conexao->networkSwitch->rack->nome }})</small>
                                     @endif
                                 </td>
-                                <td>{{ $conexao->porta_equipamento }}</td>
+                                <td>{{ $conexao->porta_switch }}</td>
                             </tr>
                         @endforeach
                     </tbody>

@@ -6,7 +6,7 @@ use Illuminate\Foundation\Http\FormRequest;
 use App\Support\PortasEmUso;
 use App\Models\ModeloSwitch;
 
-class EquipamentoRequest extends FormRequest
+class NetworkSwitchRequest extends FormRequest
 {
     /**
      * Determine if the user is authorized to make this request.
@@ -35,10 +35,10 @@ class EquipamentoRequest extends FormRequest
      */
     public function rules(): array
     {
-        $equipamentoId = $this->route('equipamento')?->id;
+        $switchId = $this->route('switch')?->id;
 
         $rules = [
-            'hostname' => 'required|string|max:255|unique:equipamentos,hostname,' . $equipamentoId,
+            'hostname' => 'required|string|max:255|unique:network_switches,hostname,' . $switchId,
             'ip' => 'required|ip',
             'rack_id' => 'required|exists:racks,id',
             'modelo_switch_id' => 'required|exists:modelo_switches,id',
@@ -69,12 +69,12 @@ class EquipamentoRequest extends FormRequest
     public function withValidator($validator): void
     {
         $validator->after(function ($validator) {
-            $equipamento = $this->route('equipamento');
-            if (!$equipamento || $validator->errors()->has('modelo_switch_id')) {
+            $switch = $this->route('switch');
+            if (!$switch || $validator->errors()->has('modelo_switch_id')) {
                 return;
             }
             $modelo = ModeloSwitch::find($this->input('modelo_switch_id'));
-            $uso = PortasEmUso::switch($equipamento);
+            $uso = PortasEmUso::switch($switch);
             if ($modelo && $uso && $modelo->qtde_portas < $uso['porta']) {
                 $validator->errors()->add('modelo_switch_id',
                     "O modelo {$modelo->nome} tem {$modelo->qtde_portas} portas, mas a porta {$uso['porta']} deste switch está {$uso['motivo']}. "

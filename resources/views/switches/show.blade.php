@@ -4,10 +4,10 @@
 <div class="card">
     <div class="card-header bg-usp d-flex justify-content-between align-items-center">
         <span class="h4 mb-0 text-dark">
-            <i class="fas fa-network-wired"></i> {{ $equipamento->hostname }}
+            <i class="fas fa-network-wired"></i> {{ $switch->hostname }}
         </span>
         <div class="d-flex gap-2">
-            <a href="{{ route('equipamentos.excluir', ['equipamento' => $equipamento]) }}" class="btn btn-outline-danger btn-sm"><i class="fas fa-trash"></i> Excluir</a>
+            <a href="{{ route('switches.excluir', ['switch' => $switch]) }}" class="btn btn-outline-danger btn-sm"><i class="fas fa-trash"></i> Excluir</a>
             <a href="#" onclick="history.back(); return false;" class="btn btn-secondary btn-sm"><i class="fas fa-arrow-left"></i> Voltar</a>
         </div>
     </div>
@@ -19,27 +19,27 @@
             .sw-resumo a.item { color: inherit; text-decoration: none; }
             .sw-resumo a.item:hover { border-color: #1094ab; background: #e8f4f7; }
         </style>
-        @php $modelo = $equipamento->modeloSwitch; $rack = $equipamento->rack; @endphp
+        @php $modelo = $switch->modeloSwitch; $rack = $switch->rack; @endphp
         <div class="sw-resumo">
-            <span class="item"><span>IP</span><strong>{{ $equipamento->ip ?: '—' }}</strong></span>
+            <span class="item"><span>IP</span><strong>{{ $switch->ip ?: '—' }}</strong></span>
             <span class="item"><span>Modelo</span>{{ trim(($modelo?->fabricante ?? '') . ' ' . ($modelo?->nome ?? '')) ?: '—' }}</span>
-            <span class="item"><span>Portas</span>{{ $equipamento->qtde_portas }}</span>
+            <span class="item"><span>Portas</span>{{ $switch->qtde_portas }}</span>
             <span class="item"><span>PoE</span>{{ $modelo?->poe ? 'Sim' : 'Não' }}</span>
             <a class="item" href="{{ route('racks.show', ['rack' => $rack]) }}" title="Abrir o rack">
                 <span>Rack</span>{{ $rack->nome }}@if($rack->telecomRoom) · {{ $rack->telecomRoom->nome }}@endif · {{ $rack->predio->nome }}
             </a>
-            <a href="{{ route('equipamentos.edit', ['equipamento' => $equipamento]) }}" class="small ml-1"><i class="fas fa-pen"></i> editar</a>
+            <a href="{{ route('switches.edit', ['switch' => $switch]) }}" class="small ml-1"><i class="fas fa-pen"></i> editar</a>
         </div>
-        @if($equipamento->comentario)
-            <div class="small text-muted mt-2"><i class="far fa-comment"></i> {{ $equipamento->comentario }}</div>
+        @if($switch->comentario)
+            <div class="small text-muted mt-2"><i class="far fa-comment"></i> {{ $switch->comentario }}</div>
         @endif
 
         <div class="card mt-3">
             <div class="card-header bg-light d-flex justify-content-between align-items-center">
-                <h5 class="mb-0">Portas ({{ $equipamento->qtde_portas }})</h5>
+                <h5 class="mb-0">Portas ({{ $switch->qtde_portas }})</h5>
                 <span class="text-muted small">
                     {{ $conexoesPorPorta->count() }} conectada(s) a patch panel ·
-                    <a href="{{ route('racks.show', ['rack' => $equipamento->rack]) }}">conectar pelo diagrama do rack</a>
+                    <a href="{{ route('racks.show', ['rack' => $switch->rack]) }}">conectar pelo diagrama do rack</a>
                 </span>
             </div>
             <div class="card-body p-0">
@@ -56,7 +56,7 @@
                             @endforeach
                         </select>
                         <button type="button" class="btn btn-primary btn-sm text-nowrap" id="lote-aplicar" disabled
-                                data-url="{{ route('equipamentos.portas.tipo', ['equipamento' => $equipamento]) }}">
+                                data-url="{{ route('switches.portas.tipo', ['switch' => $switch]) }}">
                             Aplicar às selecionadas
                         </button>
                     </span>
@@ -75,7 +75,7 @@
                             </tr>
                         </thead>
                         <tbody>
-                            @for($i = 1; $i <= $equipamento->qtde_portas; $i++)
+                            @for($i = 1; $i <= $switch->qtde_portas; $i++)
                             @php
                                 $conexao = $conexoesPorPorta->get($i);
                                 $vinculo = $conexao ? $vinculos->get($conexao->patch_panel_id . ':' . $conexao->porta_patch_panel) : null;
@@ -97,7 +97,7 @@
                                             <span>
                                                 <a href="{{ route('patch-panels.show', ['patchPanel' => $conexao->patchPanel]) }}">{{ $conexao->patchPanel->nome }}</a>
                                                 · porta <strong>{{ $conexao->porta_patch_panel }}</strong>
-                                                @if($conexao->patchPanel->rack_id !== $equipamento->rack_id)
+                                                @if($conexao->patchPanel->rack_id !== $switch->rack_id)
                                                     <small class="text-muted">(rack {{ $conexao->patchPanel->rack->nome }})</small>
                                                 @endif
                                             </span>
@@ -130,7 +130,7 @@
                                     <div class="d-flex align-items-center gap-1">
                                         <span class="d-inline-block border rounded sw-tipo-cor" style="width: 16px; height: 16px; background-color: {{ $tiposPortaSwitch->firstWhere('id', $tipoSwId)?->cor ?? 'transparent' }};"></span>
                                         <select class="form-select form-select-sm sw-tipo-select" style="min-width: 150px;" autocomplete="off"
-                                                data-url="{{ route('equipamentos.porta.tipo', ['equipamento' => $equipamento, 'porta' => $i]) }}"
+                                                data-url="{{ route('switches.porta.tipo', ['switch' => $switch, 'porta' => $i]) }}"
                                                 data-anterior="{{ $tipoSwId }}">
                                             <option value="">— sem tipo —</option>
                                             @foreach($tiposPortaSwitch as $t)
@@ -220,7 +220,7 @@
 // ---------- Conectar porta do switch a uma porta de patch panel ----------
 (function () {
     const PPS = @json($patchPanelsParaConectar);
-    const EQUIP_ID = {{ $equipamento->id }};
+    const SWITCH_ID = {{ $switch->id }};
     const URL_CONEXOES = @json(route('conexoes.store'));
     const modal = document.getElementById('con-modal');
     const selPP = document.getElementById('con-pp');
@@ -291,8 +291,8 @@
                 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content')
             },
             body: JSON.stringify({
-                equipamento_id: EQUIP_ID,
-                porta_equipamento: portaSw,
+                network_switch_id: SWITCH_ID,
+                porta_switch: portaSw,
                 patch_panel_id: Number(selPP.value),
                 porta_patch_panel: Number(selPorta.value)
             })

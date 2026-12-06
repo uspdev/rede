@@ -50,7 +50,7 @@
                     @php
                         $v = $vinculos->get($pp->id . ':' . $n);
                         $c = $conexoesPP->get($pp->id . ':' . $n);
-                        $tSw = $c ? $tipoSw($c->equipamento, $c->porta_equipamento) : null;
+                        $tSw = $c ? $tipoSw($c->networkSwitch, $c->porta_switch) : null;
                     @endphp
                     <tr class="{{ !$v && !$c ? 'livre' : '' }}">
                         <td class="num">{{ $n }}</td>
@@ -59,7 +59,7 @@
                             @if($v?->tipoPorta)<span class="sw" style="background: {{ $cor($v->tipoPorta->cor) }};"></span>{{ $v->tipoPorta->nome }}@else<span class="vazio">—</span>@endif
                         </td>
                         <td>
-                            @if($c){{ $c->equipamento?->hostname }} · <strong>{{ $c->porta_equipamento }}</strong>@else<span class="vazio">não ligada</span>@endif
+                            @if($c){{ $c->networkSwitch?->hostname }} · <strong>{{ $c->porta_switch }}</strong>@else<span class="vazio">não ligada</span>@endif
                         </td>
                         <td>
                             @if($tSw)<span class="sw" style="background: {{ $cor($tSw->cor) }};"></span>{{ $tSw->nome }}@if($tSw->vlan) <small>(VLAN {{ $tSw->vlan }})</small>@endif @else<span class="vazio">—</span>@endif

@@ -5,7 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\ApRequest;
 use App\Models\Ap;
 use App\Models\Conexao;
-use App\Models\Equipamento;
+use App\Models\NetworkSwitch;
 use App\Models\PatchPanel;
 use App\Models\PatchPanelSala;
 use App\Models\Planta;
@@ -22,7 +22,7 @@ class ApController extends Controller
     {
         Gate::authorize('admin');
 
-        $aps = $predio->aps()->with('tipo', 'planta', 'patchPanel.rack', 'equipamento')->orderBy('nome')->get();
+        $aps = $predio->aps()->with('tipo', 'planta', 'patchPanel.rack', 'networkSwitch')->orderBy('nome')->get();
 
         return view('aps.index', [
             'predio' => $predio,
@@ -111,15 +111,15 @@ class ApController extends Controller
             ->whereHas('rack', fn ($q) => $q->where('predio_id', $predio->id))
             ->get()
             ->sortBy(fn ($pp) => ($pp->rack->telecomRoom?->nome ?? '') . '|' . $pp->rack->nome . '|' . $pp->nome);
-        $switches = Equipamento::with('rack.telecomRoom', 'modeloSwitch')
+        $switches = NetworkSwitch::with('rack.telecomRoom', 'modeloSwitch')
             ->whereHas('rack', fn ($q) => $q->where('predio_id', $predio->id))
             ->get()
             ->sortBy(fn ($sw) => ($sw->rack->telecomRoom?->nome ?? '') . '|' . $sw->rack->nome . '|' . $sw->hostname);
 
         // patch cords e salas das portas dos patch panels do prédio (para preencher o switch sozinho)
-        $cabos = Conexao::with('equipamento')->whereIn('patch_panel_id', $patchPanels->pluck('id'))->get()
+        $cabos = Conexao::with('networkSwitch')->whereIn('patch_panel_id', $patchPanels->pluck('id'))->get()
             ->mapWithKeys(fn ($c) => [$c->patch_panel_id . ':' . $c->porta_patch_panel => [
-                'sw' => $c->equipamento_id, 'porta' => $c->porta_equipamento, 'nome' => $c->equipamento?->hostname,
+                'sw' => $c->network_switch_id, 'porta' => $c->porta_switch, 'nome' => $c->networkSwitch?->hostname,
             ]]);
         $salas = PatchPanelSala::with('sala')->whereIn('patch_panel_id', $patchPanels->pluck('id'))->get()
             ->mapWithKeys(fn ($v) => [$v->patch_panel_id . ':' . $v->porta => $v->sala?->nome]);

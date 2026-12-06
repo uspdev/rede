@@ -7,18 +7,18 @@
 <div class="card border-danger">
     <div class="card-header bg-danger text-white d-flex justify-content-between align-items-center">
         <span class="h5 mb-0">
-            <i class="fas fa-exclamation-triangle"></i> Excluir switch: {{ $equipamento->hostname }}
+            <i class="fas fa-exclamation-triangle"></i> Excluir switch: {{ $switch->hostname }}
         </span>
-        <a href="{{ route('racks.show', ['rack' => $equipamento->rack]) }}" class="btn btn-light btn-sm">
+        <a href="{{ route('racks.show', ['rack' => $switch->rack]) }}" class="btn btn-light btn-sm">
             <i class="fas fa-arrow-left"></i> Voltar sem excluir
         </a>
     </div>
 
     <div class="card-body">
         <p class="mb-1">
-            <strong>IP:</strong> {{ $equipamento->ip ?: '—' }} ·
-            <strong>Modelo:</strong> {{ $equipamento->modeloSwitch?->fabricante }} {{ $equipamento->modeloSwitch?->nome ?? '—' }} ·
-            <strong>Rack:</strong> {{ $equipamento->rack->nome }} ({{ $equipamento->rack->predio->nome ?? '—' }})
+            <strong>IP:</strong> {{ $switch->ip ?: '—' }} ·
+            <strong>Modelo:</strong> {{ $switch->modeloSwitch?->fabricante }} {{ $switch->modeloSwitch?->nome ?? '—' }} ·
+            <strong>Rack:</strong> {{ $switch->rack->nome }} ({{ $switch->rack->predio->nome ?? '—' }})
         </p>
 
         @if($conexoes->isEmpty())
@@ -55,10 +55,10 @@
                                 $tipo = $vinculo?->tipoPorta;
                             @endphp
                             <tr>
-                                <td><strong>{{ $conexao->porta_equipamento }}</strong></td>
+                                <td><strong>{{ $conexao->porta_switch }}</strong></td>
                                 <td>
                                     {{ $conexao->patchPanel->nome ?? '—' }}
-                                    @if($conexao->patchPanel?->rack && $conexao->patchPanel->rack_id !== $equipamento->rack_id)
+                                    @if($conexao->patchPanel?->rack && $conexao->patchPanel->rack_id !== $switch->rack_id)
                                         <small class="text-muted">(rack {{ $conexao->patchPanel->rack->nome }})</small>
                                     @endif
                                 </td>
@@ -88,22 +88,22 @@
             </div>
         @endif
 
-        <form action="{{ route('equipamentos.destroy', ['equipamento' => $equipamento]) }}" method="POST" class="mt-4 p-3 border border-danger rounded bg-light">
+        <form action="{{ route('switches.destroy', ['switch' => $switch]) }}" method="POST" class="mt-4 p-3 border border-danger rounded bg-light">
             @csrf
             @method('DELETE')
             <div class="form-check mb-3">
                 <input class="form-check-input" type="checkbox" name="confirmo" value="1" id="confirmo" required>
                 <label class="form-check-label" for="confirmo">
                     @if($conexoes->isNotEmpty())
-                        Conferi a lista e quero excluir o switch <strong>{{ $equipamento->hostname }}</strong>
+                        Conferi a lista e quero excluir o switch <strong>{{ $switch->hostname }}</strong>
                         com suas <strong>{{ $conexoes->count() }}</strong> conexão(ões).
                     @else
-                        Quero excluir o switch <strong>{{ $equipamento->hostname }}</strong>.
+                        Quero excluir o switch <strong>{{ $switch->hostname }}</strong>.
                     @endif
                 </label>
             </div>
             <div class="d-flex justify-content-end gap-2">
-                <a href="{{ route('racks.show', ['rack' => $equipamento->rack]) }}" class="btn btn-secondary">Cancelar</a>
+                <a href="{{ route('racks.show', ['rack' => $switch->rack]) }}" class="btn btn-secondary">Cancelar</a>
                 <button type="submit" class="btn btn-danger" id="btnExcluir" disabled>
                     <i class="fas fa-trash"></i> Excluir definitivamente
                 </button>

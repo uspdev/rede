@@ -3,7 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Conexao;
-use App\Models\Equipamento;
+use App\Models\NetworkSwitch;
 use App\Models\PatchPanel;
 use App\Models\User;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
@@ -29,35 +29,35 @@ class ConexaoTest extends TestCase
 
     private function dispositivos(): array
     {
-        $equip = Equipamento::first();
+        $sw = NetworkSwitch::first();
         $pp = PatchPanel::first();
-        if (!$equip || !$pp) {
-            $this->markTestSkipped('Precisa de ao menos um equipamento e um patch panel no banco local.');
+        if (!$sw || !$pp) {
+            $this->markTestSkipped('Precisa de ao menos um switch e um patch panel no banco local.');
         }
         // garante portas livres para o teste
-        Conexao::where('equipamento_id', $equip->id)->delete();
+        Conexao::where('network_switch_id', $sw->id)->delete();
         Conexao::where('patch_panel_id', $pp->id)->delete();
-        return [$equip, $pp];
+        return [$sw, $pp];
     }
 
     public function test_conecta_e_desconecta_portas(): void
     {
-        [$equip, $pp] = $this->dispositivos();
+        [$sw, $pp] = $this->dispositivos();
         $this->actingAs($this->admin());
 
         $resp = $this->postJson('/conexoes', [
-            'equipamento_id' => $equip->id,
-            'porta_equipamento' => 1,
+            'network_switch_id' => $sw->id,
+            'porta_switch' => 1,
             'patch_panel_id' => $pp->id,
             'porta_patch_panel' => 2,
         ]);
 
         $resp->assertCreated()
-            ->assertJsonPath('conexao.sw', $equip->id)
+            ->assertJsonPath('conexao.sw', $sw->id)
             ->assertJsonPath('conexao.swPorta', 1)
             ->assertJsonPath('conexao.pp', $pp->id)
             ->assertJsonPath('conexao.ppPorta', 2)
-            ->assertJsonPath('conexao.swLabel', $equip->hostname);
+            ->assertJsonPath('conexao.swLabel', $sw->hostname);
 
         $id = $resp->json('conexao.id');
         $this->assertDatabaseHas('conexoes', ['id' => $id]);
@@ -68,59 +68,59 @@ class ConexaoTest extends TestCase
 
     public function test_nao_permite_duas_conexoes_na_mesma_porta(): void
     {
-        [$equip, $pp] = $this->dispositivos();
+        [$sw, $pp] = $this->dispositivos();
         $this->actingAs($this->admin());
 
         $this->postJson('/conexoes', [
-            'equipamento_id' => $equip->id, 'porta_equipamento' => 1,
+            'network_switch_id' => $sw->id, 'porta_switch' => 1,
             'patch_panel_id' => $pp->id, 'porta_patch_panel' => 1,
         ])->assertCreated();
 
         // mesma porta do switch
         $this->postJson('/conexoes', [
-            'equipamento_id' => $equip->id, 'porta_equipamento' => 1,
+            'network_switch_id' => $sw->id, 'porta_switch' => 1,
             'patch_panel_id' => $pp->id, 'porta_patch_panel' => 3,
         ])->assertStatus(422);
 
         // mesma porta do patch panel
         $this->postJson('/conexoes', [
-            'equipamento_id' => $equip->id, 'porta_equipamento' => 2,
+            'network_switch_id' => $sw->id, 'porta_switch' => 2,
             'patch_panel_id' => $pp->id, 'porta_patch_panel' => 1,
         ])->assertStatus(422);
     }
 
     public function test_rejeita_porta_inexistente(): void
     {
-        [$equip, $pp] = $this->dispositivos();
+        [$sw, $pp] = $this->dispositivos();
         $this->actingAs($this->admin());
 
         $this->postJson('/conexoes', [
-            'equipamento_id' => $equip->id, 'porta_equipamento' => 1,
+            'network_switch_id' => $sw->id, 'porta_switch' => 1,
             'patch_panel_id' => $pp->id, 'porta_patch_panel' => $pp->qtde_portas + 1,
         ])->assertStatus(422);
     }
 
     public function test_visitante_nao_conecta(): void
     {
-        [$equip, $pp] = $this->dispositivos();
+        [$sw, $pp] = $this->dispositivos();
 
         $this->postJson('/conexoes', [
-            'equipamento_id' => $equip->id, 'porta_equipamento' => 1,
+            'network_switch_id' => $sw->id, 'porta_switch' => 1,
             'patch_panel_id' => $pp->id, 'porta_patch_panel' => 1,
         ])->assertForbidden();
     }
 
     public function test_pagina_do_rack_renderiza_com_conexao(): void
     {
-        [$equip, $pp] = $this->dispositivos();
+        [$sw, $pp] = $this->dispositivos();
         $this->actingAs($this->admin());
 
         Conexao::create([
-            'equipamento_id' => $equip->id, 'porta_equipamento' => 1,
+            'network_switch_id' => $sw->id, 'porta_switch' => 1,
             'patch_panel_id' => $pp->id, 'porta_patch_panel' => 1,
         ]);
 
-        $this->get("/racks/{$equip->rack_id}")
+        $this->get("/racks/{$sw->rack_id}")
             ->assertOk()
             ->assertSee('Conectar portas')
             ->assertSee('data-kind="sw"', false)
@@ -128,9 +128,9 @@ class ConexaoTest extends TestCase
 
         $this->get("/patch-panels/{$pp->id}")
             ->assertOk()
-            ->assertSee($equip->hostname . ' · porta 1');
+            ->assertSee($sw->hostname . ' · porta 1');
 
-        $this->get("/equipamentos/{$equip->id}")
+        $this->get("/switches/{$sw->id}")
             ->assertOk()
             ->assertSee('Conectada')
             ->assertSee($pp->nome);

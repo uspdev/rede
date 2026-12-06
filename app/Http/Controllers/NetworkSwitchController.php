@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Equipamento;
+use App\Models\NetworkSwitch;
 use App\Models\ModeloSwitch;
 use App\Models\PatchPanel;
 use App\Models\PatchPanelSala;
@@ -11,42 +11,42 @@ use App\Models\PortaSwitch;
 use App\Models\TipoPortaSwitch;
 use Illuminate\Support\Facades\DB;
 use App\Models\Rack;
-use App\Http\Requests\EquipamentoRequest;
+use App\Http\Requests\NetworkSwitchRequest;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 
-class EquipamentoController extends Controller
+class NetworkSwitchController extends Controller
 {
     public function create(Request $request)
     {
         Gate::authorize('admin');
 
-        return view('equipamentos.create', [
+        return view('switches.create', [
             'racks' => Rack::with('telecomRoom', 'predio')->orderBy('predio_id')->orderBy('telecom_room_id')->orderBy('nome')->get(),
             'modelos' => ModeloSwitch::orderBy('fabricante')->orderBy('nome')->get(),
             'rack_selecionado' => $request->input('rack_id')
         ]);
     }
 
-    public function store(EquipamentoRequest $request)
+    public function store(NetworkSwitchRequest $request)
     {
         Gate::authorize('admin');
 
         $validated = $request->validated();
 
-        $validated['ordem'] = Equipamento::where('rack_id', $request->rack_id)->max('ordem') + 1;
+        $validated['ordem'] = NetworkSwitch::where('rack_id', $request->rack_id)->max('ordem') + 1;
 
-        $equipamento = Equipamento::create($validated);
+        $switch = NetworkSwitch::create($validated);
 
         session()->flash('alert-success', 'Switch criado com sucesso!');
-        return redirect()->route('racks.show', ['rack' => $equipamento->rack_id]);
+        return redirect()->route('racks.show', ['rack' => $switch->rack_id]);
     }
 
-    public function show(Equipamento $equipamento)
+    public function show(NetworkSwitch $switch)
     {
         Gate::authorize('admin');
 
-        $conexoes = $equipamento->conexoes()->with('patchPanel.rack')->get();
+        $conexoes = $switch->conexoes()->with('patchPanel.rack')->get();
 
         // Sala/tipo vinculados a cada porta de patch panel conectada
         $vinculos = PatchPanelSala::with('sala.predio', 'tipoPorta')
@@ -54,13 +54,13 @@ class EquipamentoController extends Controller
             ->get()
             ->keyBy(fn ($v) => $v->patch_panel_id . ':' . $v->porta);
 
-        return view('equipamentos.show', [
-            'equipamento' => $equipamento,
-            'conexoesPorPorta' => $conexoes->keyBy('porta_equipamento'),
+        return view('switches.show', [
+            'switch' => $switch,
+            'conexoesPorPorta' => $conexoes->keyBy('porta_switch'),
             'vinculos' => $vinculos,
-            'patchPanelsParaConectar' => $this->patchPanelsParaConectar($equipamento),
+            'patchPanelsParaConectar' => $this->patchPanelsParaConectar($switch),
             'tiposPortaSwitch' => TipoPortaSwitch::orderBy('nome')->get(),
-            'tiposPorPorta' => $equipamento->portasSwitch()->pluck('tipo_porta_switch_id', 'porta'),
+            'tiposPorPorta' => $switch->portasSwitch()->pluck('tipo_porta_switch_id', 'porta'),
         ]);
     }
 
@@ -68,28 +68,28 @@ class EquipamentoController extends Controller
      * Patch panels do mesmo prédio (os do mesmo rack primeiro), com portas ocupadas e salas/ambientes,
      * para o formulário "Conectar" da página do switch.
      */
-    private function patchPanelsParaConectar(Equipamento $equipamento): array
+    private function patchPanelsParaConectar(NetworkSwitch $switch): array
     {
         $patchPanels = PatchPanel::with('rack.telecomRoom')
-            ->whereHas('rack', fn ($q) => $q->where('predio_id', $equipamento->rack->predio_id))
+            ->whereHas('rack', fn ($q) => $q->where('predio_id', $switch->rack->predio_id))
             ->get();
         $ids = $patchPanels->pluck('id');
 
-        $ocupadas = Conexao::with('equipamento')->whereIn('patch_panel_id', $ids)->get()
+        $ocupadas = Conexao::with('networkSwitch')->whereIn('patch_panel_id', $ids)->get()
             ->groupBy('patch_panel_id');
         $salas = PatchPanelSala::with('sala')->whereIn('patch_panel_id', $ids)->get()
             ->groupBy('patch_panel_id');
 
         return $patchPanels
-            ->sortBy(fn ($pp) => [$pp->rack_id === $equipamento->rack_id ? 0 : 1, $pp->rack->nome, $pp->ordem, $pp->nome])
+            ->sortBy(fn ($pp) => [$pp->rack_id === $switch->rack_id ? 0 : 1, $pp->rack->nome, $pp->ordem, $pp->nome])
             ->map(fn ($pp) => [
                 'id' => $pp->id,
                 'nome' => $pp->nome,
                 'rack' => $pp->rack->nome . ($pp->rack->telecomRoom ? ' · ' . $pp->rack->telecomRoom->nome : ''),
-                'mesmoRack' => $pp->rack_id === $equipamento->rack_id,
+                'mesmoRack' => $pp->rack_id === $switch->rack_id,
                 'portas' => (int) $pp->qtde_portas,
                 'ocupadas' => ($ocupadas[$pp->id] ?? collect())
-                    ->mapWithKeys(fn ($c) => [$c->porta_patch_panel => ($c->equipamento?->hostname ?? 'switch') . ' porta ' . $c->porta_equipamento]),
+                    ->mapWithKeys(fn ($c) => [$c->porta_patch_panel => ($c->networkSwitch?->hostname ?? 'switch') . ' porta ' . $c->porta_switch]),
                 'salas' => ($salas[$pp->id] ?? collect())
                     ->mapWithKeys(fn ($v) => [$v->porta => $v->sala?->nome]),
             ])
@@ -100,13 +100,13 @@ class EquipamentoController extends Controller
     /**
      * Define (ou remove, se vazio) o tipo de uma porta do switch.
      */
-    public function salvarTipoPorta(Request $request, Equipamento $equipamento, int $porta)
+    public function salvarTipoPorta(Request $request, NetworkSwitch $switch, int $porta)
     {
         Gate::authorize('admin');
 
-        $total = (int) ($equipamento->modeloSwitch?->qtde_portas ?: 24);
+        $total = (int) ($switch->modeloSwitch?->qtde_portas ?: 24);
         if ($porta < 1 || $porta > $total) {
-            return response()->json(['message' => "O switch {$equipamento->hostname} tem apenas {$total} portas."], 422);
+            return response()->json(['message' => "O switch {$switch->hostname} tem apenas {$total} portas."], 422);
         }
 
         $dados = $request->validate([
@@ -114,12 +114,12 @@ class EquipamentoController extends Controller
         ]);
 
         if (empty($dados['tipo_porta_switch_id'])) {
-            PortaSwitch::where('equipamento_id', $equipamento->id)->where('porta', $porta)->delete();
+            PortaSwitch::where('network_switch_id', $switch->id)->where('porta', $porta)->delete();
             return response()->json(['success' => true, 'tipo' => null]);
         }
 
         $portaSwitch = PortaSwitch::updateOrCreate(
-            ['equipamento_id' => $equipamento->id, 'porta' => $porta],
+            ['network_switch_id' => $switch->id, 'porta' => $porta],
             ['tipo_porta_switch_id' => $dados['tipo_porta_switch_id'], 'user_id' => auth()->id()]
         );
 
@@ -129,39 +129,39 @@ class EquipamentoController extends Controller
     /**
      * Define (ou remove, se vazio) o mesmo tipo em várias portas do switch de uma vez.
      */
-    public function salvarTipoPortas(Request $request, Equipamento $equipamento)
+    public function salvarTipoPortas(Request $request, NetworkSwitch $switch)
     {
         Gate::authorize('admin');
 
-        $total = (int) ($equipamento->modeloSwitch?->qtde_portas ?: 24);
+        $total = (int) ($switch->modeloSwitch?->qtde_portas ?: 24);
         $dados = $request->validate([
             'portas' => 'required|array|min:1',
             'portas.*' => "integer|distinct|between:1,{$total}",
             'tipo_porta_switch_id' => 'nullable|integer|exists:tipo_portas_switch,id',
         ], [
             'portas.required' => 'Selecione ao menos uma porta.',
-            'portas.*.between' => "O switch {$equipamento->hostname} tem apenas {$total} portas.",
+            'portas.*.between' => "O switch {$switch->hostname} tem apenas {$total} portas.",
         ]);
 
         $portas = array_map('intval', $dados['portas']);
         $tipoId = $dados['tipo_porta_switch_id'] ?? null;
 
-        DB::transaction(function () use ($equipamento, $portas, $tipoId) {
+        DB::transaction(function () use ($switch, $portas, $tipoId) {
             if (!$tipoId) {
-                PortaSwitch::where('equipamento_id', $equipamento->id)->whereIn('porta', $portas)->delete();
+                PortaSwitch::where('network_switch_id', $switch->id)->whereIn('porta', $portas)->delete();
                 return;
             }
             $agora = now();
             PortaSwitch::upsert(
                 array_map(fn ($p) => [
-                    'equipamento_id' => $equipamento->id,
+                    'network_switch_id' => $switch->id,
                     'porta' => $p,
                     'tipo_porta_switch_id' => $tipoId,
                     'user_id' => auth()->id(),
                     'created_at' => $agora,
                     'updated_at' => $agora,
                 ], $portas),
-                ['equipamento_id', 'porta'],
+                ['network_switch_id', 'porta'],
                 ['tipo_porta_switch_id', 'user_id', 'updated_at']
             );
         });
@@ -169,44 +169,44 @@ class EquipamentoController extends Controller
         return response()->json(['success' => true, 'portas' => count($portas)]);
     }
 
-    public function edit(Equipamento $equipamento)
+    public function edit(NetworkSwitch $switch)
     {
         Gate::authorize('admin');
 
-        return view('equipamentos.edit', [
-            'equipamento' => $equipamento,
+        return view('switches.edit', [
+            'switch' => $switch,
             'racks' => Rack::with('telecomRoom', 'predio')->orderBy('predio_id')->orderBy('telecom_room_id')->orderBy('nome')->get(),
             'modelos' => ModeloSwitch::orderBy('fabricante')->orderBy('nome')->get(),
         ]);
     }
 
-    public function update(EquipamentoRequest $request, Equipamento $equipamento)
+    public function update(NetworkSwitchRequest $request, NetworkSwitch $switch)
     {
         Gate::authorize('admin');
 
-        $equipamento->update($request->validated());
+        $switch->update($request->validated());
 
         // Tipos em portas que deixaram de existir (modelo com menos portas) são removidos
-        $total = (int) ($equipamento->fresh('modeloSwitch')->modeloSwitch?->qtde_portas ?: 24);
-        $removidos = $equipamento->portasSwitch()->where('porta', '>', $total)->delete();
+        $total = (int) ($switch->fresh('modeloSwitch')->modeloSwitch?->qtde_portas ?: 24);
+        $removidos = $switch->portasSwitch()->where('porta', '>', $total)->delete();
 
         session()->flash('alert-success', 'Switch atualizado com sucesso!'
             . ($removidos ? " Tipo removido de {$removidos} porta(s) acima da {$total}." : ''));
-        return redirect()->route('equipamentos.show', ['equipamento' => $equipamento]);
+        return redirect()->route('switches.show', ['switch' => $switch]);
     }
 
     /**
      * Tela de conferência antes de excluir: mostra tudo que será apagado junto.
      */
-    public function confirmarExclusao(Equipamento $equipamento)
+    public function confirmarExclusao(NetworkSwitch $switch)
     {
         Gate::authorize('admin');
 
-        $equipamento->load('rack.predio', 'modeloSwitch');
+        $switch->load('rack.predio', 'modeloSwitch');
 
-        $conexoes = $equipamento->conexoes()
+        $conexoes = $switch->conexoes()
             ->with('patchPanel.rack')
-            ->orderBy('porta_equipamento')
+            ->orderBy('porta_switch')
             ->get();
 
         $vinculos = PatchPanelSala::with('sala.predio', 'tipoPorta')
@@ -215,14 +215,14 @@ class EquipamentoController extends Controller
             ->keyBy(fn ($v) => $v->patch_panel_id . ':' . $v->porta);
 
 
-        return view('equipamentos.excluir', [
-            'equipamento' => $equipamento,
+        return view('switches.excluir', [
+            'switch' => $switch,
             'conexoes' => $conexoes,
             'vinculos' => $vinculos,
         ]);
     }
 
-    public function destroy(Request $request, Equipamento $equipamento)
+    public function destroy(Request $request, NetworkSwitch $switch)
     {
         Gate::authorize('admin');
 
@@ -232,17 +232,17 @@ class EquipamentoController extends Controller
             'confirmo.accepted' => 'Marque a confirmação para excluir o switch e suas conexões.',
         ]);
 
-        $rack_id = $equipamento->rack_id;
+        $rack_id = $switch->rack_id;
 
-        $conexoes = DB::transaction(function () use ($equipamento) {
-            $equipamento->portasSwitch()->delete();
-            $conexoes = $equipamento->conexoes()->delete();
-            $equipamento->delete();
+        $conexoes = DB::transaction(function () use ($switch) {
+            $switch->portasSwitch()->delete();
+            $conexoes = $switch->conexoes()->delete();
+            $switch->delete();
 
             return $conexoes;
         });
 
-        session()->flash('alert-success', "Switch {$equipamento->hostname} excluído, com {$conexoes} conexão(ões) com patch panels.");
+        session()->flash('alert-success', "Switch {$switch->hostname} excluído, com {$conexoes} conexão(ões) com patch panels.");
         return redirect()->route('racks.show', ['rack' => $rack_id]);
     }
 }

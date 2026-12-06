@@ -1,5 +1,5 @@
 @php
-    $equipamentosDesenho = $rack->equipamentos()->with('modeloSwitch', 'portasSwitch.tipo')->withCount('conexoes')->get();
+    $switchesDesenho = $rack->networkSwitches()->with('modeloSwitch', 'portasSwitch.tipo')->withCount('conexoes')->get();
 
     /**
      * Calcula a posição (linha/coluna) de cada porta no painel frontal.
@@ -114,14 +114,14 @@
 @endonce
 
 @if(($parte ?? 'unidades') === 'unidades')
-    @foreach($equipamentosDesenho as $equipamento)
+    @foreach($switchesDesenho as $switch)
         @php
-            $modelo = $equipamento->modeloSwitch;
+            $modelo = $switch->modeloSwitch;
             $totalPortas = (int) ($modelo?->qtde_portas ?: 24);
             $blocos = $layoutPortas($totalPortas, $modelo?->numeracao_portas ?? 'horizontal');
-            $tiposDasPortas = $equipamento->portasSwitch->keyBy('porta');
+            $tiposDasPortas = $switch->portasSwitch->keyBy('porta');
         @endphp
-        <div class="rk-u rk-u-sw sw-unit" data-dev="{{ $equipamento->id }}">
+        <div class="rk-u rk-u-sw sw-unit" data-dev="{{ $switch->id }}">
                 <div class="sw-chassis">
                     <div class="sw-ear"><span></span>@if(count($blocos) > 1)<span></span>@endif</div>
                     <div class="sw-body">
@@ -134,10 +134,10 @@
                                             <div class="sw-port net-port {{ $p['linha'] === 1 ? 'top' : 'bottom' }}"
                                                  style="grid-row: {{ $p['linha'] }}; grid-column: {{ $p['col'] }};"
                                                  data-kind="sw"
-                                                 data-dev="{{ $equipamento->id }}"
+                                                 data-dev="{{ $switch->id }}"
                                                  data-porta="{{ $p['porta'] }}"
-                                                 data-label="{{ $equipamento->hostname }}"
-                                                 data-tip="{{ $equipamento->hostname }} · porta {{ $p['porta'] }}"
+                                                 data-label="{{ $switch->hostname }}"
+                                                 data-tip="{{ $switch->hostname }} · porta {{ $p['porta'] }}"
                                                  data-tipo-id="{{ $tipoSw?->id }}"
                                                  data-tipo-cor="{{ $tipoSw?->cor }}"
                                                  data-tipo-nome="{{ $tipoSw ? $tipoSw->nome . ($tipoSw->vlan ? ' · VLAN ' . $tipoSw->vlan : '') : '' }}">
@@ -152,19 +152,19 @@
                         @endforeach
                     </div>
                     @can('admin')
-                        <a class="rk-etiqueta" href="{{ route('equipamentos.show', ['equipamento' => $equipamento]) }}" title="Abrir o switch {{ $equipamento->hostname }}">{{ $equipamento->hostname }}</a>
+                        <a class="rk-etiqueta" href="{{ route('switches.show', ['switch' => $switch]) }}" title="Abrir o switch {{ $switch->hostname }}">{{ $switch->hostname }}</a>
                     @else
-                        <span class="rk-etiqueta">{{ $equipamento->hostname }}</span>
+                        <span class="rk-etiqueta">{{ $switch->hostname }}</span>
                     @endcan
                     <div class="sw-brand">
                         <div>
                             <div class="sw-model">{{ $modelo?->fabricante }} {{ $modelo?->nome ?? 'Sem modelo' }}</div>
-                            <div class="sw-ip">{{ $equipamento->ip ?: 'sem IP' }}</div>
-                            <div class="sw-ip" title="Portas com patch cord para um patch panel">{{ $equipamento->conexoes_count }}/{{ $totalPortas }} portas conectadas</div>
+                            <div class="sw-ip">{{ $switch->ip ?: 'sem IP' }}</div>
+                            <div class="sw-ip" title="Portas com patch cord para um patch panel">{{ $switch->conexoes_count }}/{{ $totalPortas }} portas conectadas</div>
                             @if($modelo?->poe)
                                 <span class="sw-poe">PoE</span>
                             @endif
-                            <button type="button" class="btn btn-sm sw-ver-cabos ver-cabos rk-btn-cabos d-block mt-1" data-dev="{{ $equipamento->id }}"
+                            <button type="button" class="btn btn-sm sw-ver-cabos ver-cabos rk-btn-cabos d-block mt-1" data-dev="{{ $switch->id }}"
                                     title="Mostrar os patch cords deste switch até os patch panels">
                                 <i class="fas fa-project-diagram"></i> <span class="rot-mostrar">Patch cords</span><span class="rot-ocultar">Ocultar</span>
                             </button>
@@ -179,7 +179,7 @@
         </div>
     @endforeach
 @else
-    @if($equipamentosDesenho->isNotEmpty())
+    @if($switchesDesenho->isNotEmpty())
     <div class="net-legend" style="margin-top: 0;">
         <strong class="small">Switches — tipo de porta:</strong>
         <span class="net-legend-item">
@@ -188,7 +188,7 @@
         <span class="net-legend-item">
             <span class="sw-poe" style="margin: 0;">PoE</span>Modelo com PoE
         </span>
-        @foreach($equipamentosDesenho->flatMap->portasSwitch->pluck('tipo')->filter()->unique('id')->sortBy('nome') as $t)
+        @foreach($switchesDesenho->flatMap->portasSwitch->pluck('tipo')->filter()->unique('id')->sortBy('nome') as $t)
             <span class="net-legend-item">
                 <span class="net-swatch" style="background: {{ $t->cor ?: 'transparent' }}; height: 6px;"></span>{{ $t->nome }}@if($t->vlan) (VLAN {{ $t->vlan }})@endif
             </span>
