@@ -15,7 +15,11 @@
         @if($redes->isEmpty())
             <div class="alert alert-info">Nenhuma rede cadastrada.</div>
         @else
-            <p class="small text-muted mb-2">{{ $redes->count() }} rede(s).</p>
+            <p class="mb-2">
+                <span class="text-muted small">{{ $redes->count() }} rede(s) ·</span>
+                <strong>{{ number_format($redes->sum('equipamentos_count'), 0, ',', '.') }}</strong>
+                <span class="text-muted small">equipamentos ativos com IP</span>
+            </p>
             <div class="table-responsive">
                 <table class="table table-hover table-sm align-middle">
                     <thead class="table-light">
@@ -25,7 +29,7 @@
                             <th>VLAN</th>
                             <th>Gateway</th>
                             <th>shared-network</th>
-                            <th class="text-end">Equipamentos</th>
+                            <th class="text-right" title="Equipamentos ativos, com IP na rede">Equipamentos ativos</th>
                             <th>DHCP</th>
                             <th style="width: 110px;">Ações</th>
                         </tr>
@@ -40,7 +44,7 @@
                                 <td>{{ $rede->vlan }}</td>
                                 <td>{{ $rede->gateway }}</td>
                                 <td>{{ $rede->shared_network }}</td>
-                                <td class="text-end">{{ $rede->equipamentos_count }}</td>
+                                <td class="text-right">{{ number_format($rede->equipamentos_count, 0, ',', '.') }}</td>
                                 <td>{!! $rede->active_dhcp ? '<span class="badge badge-success">ativa</span>' : '<span class="badge badge-light">fora</span>' !!}</td>
                                 <td>
                                     <div class="d-flex gap-1">
@@ -54,6 +58,13 @@
                             </tr>
                         @endforeach
                     </tbody>
+                    <tfoot>
+                        <tr class="table-light font-weight-bold">
+                            <td colspan="5">Total</td>
+                            <td class="text-right">{{ number_format($redes->sum('equipamentos_count'), 0, ',', '.') }}</td>
+                            <td colspan="2"></td>
+                        </tr>
+                    </tfoot>
                 </table>
             </div>
         @endif

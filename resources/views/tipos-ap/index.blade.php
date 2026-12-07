@@ -22,7 +22,8 @@
                             <th class="text-end">Ganho</th>
                             <th class="text-end">Sensibilidade</th>
                             <th>Redes</th>
-                            <th class="text-end">APs</th>
+                            <th class="text-right" title="Equipamentos ativos nas redes do tipo">APs nas redes</th>
+                            <th style="min-width: 190px;" title="APs já posicionados num prédio">Alocados em prédios</th>
                             <th width="230px">Ações</th>
                         </tr>
                     </thead>
@@ -40,7 +41,8 @@
                                         <span class="text-muted">—</span>
                                     @endforelse
                                 </td>
-                                <td class="text-end">{{ $tipo->aps_count }}</td>
+                                <td class="text-right"><span class="h6 mb-0">{{ $tipo->total_redes }}</span></td>
+                                <td>@include('tipos-ap.partials.progresso', ['alocados' => $tipo->total_alocados, 'total' => $tipo->total_redes])</td>
                                 <td>
                                     <div class="d-flex gap-1">
                                         <a href="{{ route('tipos-ap.show', ['tipoAp' => $tipo]) }}" class="btn btn-outline-primary btn-sm">Ver APs</a>
@@ -55,6 +57,16 @@
                             </tr>
                         @endforeach
                     </tbody>
+                    @if($tipos->count() > 1)
+                        <tfoot>
+                            <tr class="table-light font-weight-bold">
+                                <td colspan="5">Total</td>
+                                <td class="text-right"><span class="h6 mb-0 font-weight-bold">{{ $somaRedes }}</span></td>
+                                <td>@include('tipos-ap.partials.progresso', ['alocados' => $somaAlocados, 'total' => $somaRedes])</td>
+                                <td></td>
+                            </tr>
+                        </tfoot>
+                    @endif
                 </table>
             </div>
         @endif

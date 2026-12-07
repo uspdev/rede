@@ -13,8 +13,18 @@ class TipoApController extends Controller
     public function index()
     {
         Gate::authorize('admin');
+        $tipos = TipoAp::with('redes')->orderBy('fabricante')->orderBy('nome')->get();
+        // equipamentos ativos nas redes do tipo e, deles, quantos já são AP posicionado num prédio
+        foreach ($tipos as $tipo) {
+            $tipo->total_redes = $tipo->equipamentos()->count();
+            $tipo->total_alocados = $tipo->equipamentos()->whereHas('ap', fn ($q) => $q->whereNotNull('predio_id'))->count();
+        }
+        $todos = \App\Models\Equipamento::ativos()->whereIn('rede_id', \DB::table('rede_tipo_ap')->select('rede_id'));
         return view('tipos-ap.index', [
-            'tipos' => TipoAp::with('redes')->withCount('aps')->orderBy('fabricante')->orderBy('nome')->get(),
+            'tipos' => $tipos,
+            // total sem contar duas vezes os equipamentos de uma rede que esteja em mais de um tipo
+            'somaRedes' => (clone $todos)->count(),
+            'somaAlocados' => (clone $todos)->whereHas('ap', fn ($q) => $q->whereNotNull('predio_id'))->count(),
         ]);
     }
 

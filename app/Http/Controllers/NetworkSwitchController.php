@@ -21,10 +21,8 @@ class NetworkSwitchController extends Controller
     {
         Gate::authorize('admin');
 
-        return view('switches.create', [
-            'racks' => Rack::with('telecomRoom', 'predio')->orderBy('predio_id')->orderBy('telecom_room_id')->orderBy('nome')->get(),
-            'modelos' => ModeloSwitch::orderBy('fabricante')->orderBy('nome')->get(),
-            'rack_selecionado' => $request->input('rack_id')
+        return view('switches.form', $this->dadosFormulario(new NetworkSwitch) + [
+            'rack_selecionado' => $request->input('rack_id'),
         ]);
     }
 
@@ -167,11 +165,29 @@ class NetworkSwitchController extends Controller
     {
         Gate::authorize('admin');
 
-        return view('switches.edit', [
+        return view('switches.form', $this->dadosFormulario($switch));
+    }
+
+    /**
+     * Racks, modelos (com as redes) e os equipamentos que podem ser o switch: ativos nas redes
+     * de algum modelo e que ainda não são switch (mais o atual, na edição). O JS filtra pelo modelo.
+     */
+    private function dadosFormulario(NetworkSwitch $switch): array
+    {
+        $equipamentos = \App\Models\Equipamento::ativos()
+            ->whereIn('rede_id', DB::table('rede_modelo_switch')->select('rede_id'))
+            ->whereDoesntHave('networkSwitch')
+            ->get();
+        if ($switch->equipamento) {
+            $equipamentos->push($switch->equipamento);
+        }
+
+        return [
             'switch' => $switch,
             'racks' => Rack::with('telecomRoom', 'predio')->orderBy('predio_id')->orderBy('telecom_room_id')->orderBy('nome')->get(),
-            'modelos' => ModeloSwitch::orderBy('fabricante')->orderBy('nome')->get(),
-        ]);
+            'modelos' => ModeloSwitch::with('redes')->orderBy('fabricante')->orderBy('nome')->get(),
+            'equipamentos' => $equipamentos->sortBy(fn ($e) => $e->rotulo, SORT_NATURAL)->values(),
+        ];
     }
 
     public function update(NetworkSwitchRequest $request, NetworkSwitch $switch)

@@ -29,6 +29,8 @@ class ModeloSwitchRequest extends FormRequest
             'qtde_portas' => 'required|integer|min:1|max:96',
             'poe' => 'nullable|boolean',
             'numeracao_portas' => 'required|in:horizontal,vertical',
+            'redes' => 'nullable|array',
+            'redes.*' => 'integer|exists:redes,id',
         ];
     }
 

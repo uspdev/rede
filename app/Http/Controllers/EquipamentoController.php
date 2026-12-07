@@ -44,9 +44,23 @@ class EquipamentoController extends Controller
     public function index(Request $request)
     {
         Gate::authorize('viewAny', Equipamento::class);
+        $redes = $this->redesPermitidas();
+        $redeFiltro = filled($request->rede_id) ? $redes->firstWhere('id', (int) $request->rede_id) : null;
+
+        // totais de equipamentos ativos com IP (só nas redes do usuário, se ele não for admin)
+        $ativos = Equipamento::ativos()->when(!Gate::allows('admin'), fn ($q) => $q->whereIn('rede_id', $redes->pluck('id')));
+        $totais = [
+            'ativos' => (clone $ativos)->count(),
+            'desativados' => Gate::allows('admin') ? Equipamento::desativados()->count() : null,
+            'rede' => $redeFiltro,
+            'naRede' => $redeFiltro ? (clone $ativos)->where('rede_id', $redeFiltro->id)->count() : null,
+            'livres' => $redeFiltro ? max(0, NetworkOps::numberAvailableIPs($redeFiltro)) : null,
+        ];
+
         return view('equipamentos.index', [
             'equipamentos' => $this->busca($request)->orderByDesc('id')->paginate(20)->withQueryString(),
-            'redes' => $this->redesPermitidas(),
+            'redes' => $redes,
+            'totais' => $totais,
         ]);
     }
 
@@ -129,6 +143,10 @@ class EquipamentoController extends Controller
     public function destroy(Equipamento $equipamento)
     {
         Gate::authorize('delete', $equipamento);
+        if ($sw = $equipamento->networkSwitch) {
+            session()->flash('alert-danger', "O equipamento {$equipamento->rotulo} é um switch no rack {$sw->rack?->nome}. Exclua o switch antes.");
+            return back();
+        }
         DB::transaction(function () use ($equipamento) {
             foreach ($equipamento->files as $file) {
                 Storage::delete($file->path);

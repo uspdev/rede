@@ -72,6 +72,11 @@ class Equipamento extends Model implements \OwenIt\Auditing\Contracts\Auditable
         return $aloca['danger'] ?: null;
     }
 
+    public function networkSwitch()
+    {
+        return $this->hasOne(NetworkSwitch::class);
+    }
+
     public function ap()
     {
         return $this->hasOne(Ap::class);

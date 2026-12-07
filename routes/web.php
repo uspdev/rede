@@ -28,6 +28,7 @@ Route::get('/',[IndexController::class,'index'])->name('home');
 // Modelos de Switch (novo)
 Route::get('/modelo-switches', [ModeloSwitchController::class, 'index']);
 Route::get('/modelo-switches/create', [ModeloSwitchController::class, 'create']);
+Route::get('/modelo-switches/pendentes', [ModeloSwitchController::class, 'pendentes'])->name('modelo-switches.pendentes');
 Route::post('/modelo-switches', [ModeloSwitchController::class, 'store']);
 Route::get('/modelo-switches/{modeloSwitch}', [ModeloSwitchController::class, 'show']);
 Route::get('/modelo-switches/{modeloSwitch}/edit', [ModeloSwitchController::class, 'edit']);

@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 use App\Support\PortasEmUso;
 use App\Models\ModeloSwitch;
 
@@ -38,8 +39,8 @@ class NetworkSwitchRequest extends FormRequest
         $switchId = $this->route('switch')?->id;
 
         $rules = [
-            'hostname' => 'required|string|max:255|unique:network_switches,hostname,' . $switchId,
-            'ip' => 'required|ip',
+            // o equipamento precisa estar ativo numa das redes do modelo e não ser outro switch
+            'equipamento_id' => ['required', 'integer', Rule::unique('network_switches', 'equipamento_id')->ignore($switchId)],
             'rack_id' => 'required|exists:racks,id',
             'modelo_switch_id' => 'required|exists:modelo_switches,id',
             'comentario' => 'nullable|string',
@@ -52,10 +53,8 @@ class NetworkSwitchRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'hostname.required' => 'O hostname é obrigatório',
-            'hostname.unique' => 'Já existe um switch com este hostname',
-            'ip.required' => 'O IP é obrigatório',
-            'ip.ip' => 'Informe um IP válido',
+            'equipamento_id.required' => 'Escolha o equipamento (patrimônio/IP) do switch',
+            'equipamento_id.unique' => 'Este equipamento já é outro switch',
             'rack_id.required' => 'Selecione um rack',
             'modelo_switch_id.required' => 'Selecione um modelo de switch',
             'tipo.required' => 'Selecione o tipo do switch',
@@ -69,11 +68,20 @@ class NetworkSwitchRequest extends FormRequest
     public function withValidator($validator): void
     {
         $validator->after(function ($validator) {
+            $modelo = ModeloSwitch::find($this->input('modelo_switch_id'));
+            // manter o equipamento que o switch já tem sempre vale (mesmo que ele tenha sido desativado)
+            $mesmo = (int) $this->input('equipamento_id') === (int) $this->route('switch')?->equipamento_id;
+            if ($modelo && !$mesmo && !$validator->errors()->has('equipamento_id')
+                && !$modelo->equipamentos()->whereKey($this->input('equipamento_id'))->exists()) {
+                $validator->errors()->add('equipamento_id', $modelo->redes()->exists()
+                    ? "O equipamento precisa estar ativo numa das redes do modelo {$modelo->nome}."
+                    : "O modelo {$modelo->nome} ainda não tem redes. Associe as redes em Modelos de switch.");
+            }
+
             $switch = $this->route('switch');
             if (!$switch || $validator->errors()->has('modelo_switch_id')) {
                 return;
             }
-            $modelo = ModeloSwitch::find($this->input('modelo_switch_id'));
             $uso = PortasEmUso::switch($switch);
             if ($modelo && $uso && $modelo->qtde_portas < $uso['porta']) {
                 $validator->errors()->add('modelo_switch_id',

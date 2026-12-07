@@ -9,7 +9,7 @@
       <form action="/modelo-switches/{{ $modelo->id }}" method="POST">
         @csrf
         @method('PUT')
-        <div class="col-md-3">
+        <div class="col-md-5">
           <div class="mb-3">
             <label class="form-label">Fabricante *</label>
             <input type="text" name="fabricante" class="form-control" value="{{ old('fabricante', $modelo->fabricante) }}">
@@ -33,6 +33,7 @@
               PoE
             </label>
           </div>
+          @include('modelo-switches.partials.redes', ['selecionadas' => $modelo->redes->pluck('id')->all()])
           <div class="d-flex justify-content-end gap-2">
             <a href="/modelo-switches" class="btn btn-secondary">Cancelar</a>
             <button type="submit" class="btn btn-success"><i class="fas fa-save"></i> Atualizar</button>
@@ -41,4 +42,9 @@
       </form>
     </div>
 </div>
+@endsection
+
+@section('javascripts_bottom')
+@parent
+@stack('modelo-redes-js')
 @endsection

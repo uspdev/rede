@@ -41,6 +41,14 @@
             </dd>
             <dt class="col-sm-2">IP</dt><dd class="col-sm-10">{!! $equipamento->ip ? '<strong>' . e($equipamento->ip) . '</strong>' : '<span class="badge badge-warning">sem IP</span>' !!}</dd>
             <dt class="col-sm-2">Descrição</dt><dd class="col-sm-10">{!! nl2br(e($equipamento->descricao)) ?: '—' !!}</dd>
+            @if($sw = $equipamento->networkSwitch)
+                <dt class="col-sm-2">Switch</dt>
+                <dd class="col-sm-10">
+                    <i class="fas fa-network-wired text-muted"></i>
+                    @can('admin')<a href="{{ route('switches.show', ['switch' => $sw]) }}">{{ $sw->modeloSwitch?->nome ?? 'switch' }}</a>@else{{ $sw->modeloSwitch?->nome ?? 'switch' }}@endcan
+                    <small class="text-muted">no rack {{ $sw->rack?->nome }}{{ $sw->rack?->telecomRoom ? ' · ' . $sw->rack->telecomRoom->nome : '' }}{{ $sw->rack?->predio ? ' · ' . $sw->rack->predio->nome : '' }}</small>
+                </dd>
+            @endif
         </dl>
     </div>
 </div>

@@ -12,6 +12,26 @@
         </div>
     </div>
     <div class="card-body">
+        @php($fmt = fn ($n) => number_format($n, 0, ',', '.'))
+        <div class="d-flex flex-wrap mb-3" style="gap: .75rem;">
+            <a href="{{ route('equipamentos.index') }}" class="border rounded px-3 py-2 text-reset text-decoration-none bg-light">
+                <div class="small text-muted"><i class="fas fa-network-wired text-success"></i> Ativos com IP{{ Gate::allows('admin') ? '' : ' nas suas redes' }}</div>
+                <div class="h4 mb-0">{{ $fmt($totais['ativos']) }}</div>
+            </a>
+            @if($totais['rede'])
+                <div class="border rounded px-3 py-2 bg-light">
+                    <div class="small text-muted"><i class="fas fa-sitemap text-primary"></i> Ativos em {{ $totais['rede']->nome }}</div>
+                    <div class="h4 mb-0">{{ $fmt($totais['naRede']) }} <small class="text-muted" style="font-size: .8rem;">· {{ $fmt($totais['livres']) }} IPs livres</small></div>
+                </div>
+            @endif
+            @if(!is_null($totais['desativados']))
+                <a href="{{ route('equipamentos.index', ['desativados' => 1]) }}" class="border rounded px-3 py-2 text-reset text-decoration-none bg-light">
+                    <div class="small text-muted"><i class="fas fa-power-off text-secondary"></i> Desativados</div>
+                    <div class="h4 mb-0 text-muted">{{ $fmt($totais['desativados']) }}</div>
+                </a>
+            @endif
+        </div>
+
         <form method="GET" action="{{ route('equipamentos.index') }}" class="mb-3">
             <div class="row g-2 align-items-center">
                 <div class="col-md-5">
@@ -39,7 +59,7 @@
             </div>
         </form>
 
-        <p class="small text-muted mb-2">{{ $equipamentos->total() }} equipamento(s).</p>
+        <p class="small text-muted mb-2">{{ $fmt($equipamentos->total()) }} equipamento(s) nesta busca.</p>
 
         @if($equipamentos->isEmpty())
             <div class="alert alert-info">Nenhum equipamento encontrado.</div>

@@ -8,7 +8,7 @@
   <div class="card-body">
     <form action="/modelo-switches" method="POST">
       @csrf
-      <div class="col-md-3">
+      <div class="col-md-5">
         <div class="mb-3">
           <label class="form-label">Fabricante *</label>
           <input type="text" name="fabricante" class="form-control" value="{{ old('fabricante') }}" placeholder="Ex: HP, Cisco, Aruba">
@@ -28,6 +28,7 @@
             PoE
           </label>
         </div>
+        @include('modelo-switches.partials.redes', ['selecionadas' => []])
         <div class="d-flex justify-content-end gap-2">
           <a href="/modelo-switches" class="btn btn-secondary">Cancelar</a>
           <button type="submit" class="btn btn-success"><i class="fas fa-save"></i> Salvar</button>
@@ -36,4 +37,9 @@
     </form>
   </div>
 </div>
+@endsection
+
+@section('javascripts_bottom')
+@parent
+@stack('modelo-redes-js')
 @endsection

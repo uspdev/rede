@@ -9,8 +9,7 @@ class NetworkSwitch extends Model implements \OwenIt\Auditing\Contracts\Auditabl
     use Concerns\Auditado;
 
     protected $fillable = [
-        'hostname',
-        'ip',
+        'equipamento_id',
         'rack_id',
         'modelo_switch_id',
         'user_id',
@@ -18,6 +17,27 @@ class NetworkSwitch extends Model implements \OwenIt\Auditing\Contracts\Auditabl
         'ordem',
         'comentario',
     ];
+
+    // hostname e IP vêm do equipamento: carrega junto para não fazer uma consulta por switch
+    protected $with = ['equipamento'];
+
+    /** O switch é um equipamento (MAC/IP) de uma das redes do seu modelo */
+    public function equipamento()
+    {
+        return $this->belongsTo(Equipamento::class);
+    }
+
+    /** Hostname = patrimônio do equipamento (ou o MAC, se não tiver patrimônio) */
+    public function getHostnameAttribute($valor)
+    {
+        return $this->equipamento?->rotulo ?? $valor;   // $valor: registros antigos do log
+    }
+
+    /** IP do equipamento (desativado fica sem IP) */
+    public function getIpAttribute($valor)
+    {
+        return $this->equipamento ? $this->equipamento->ip : $valor;
+    }
 
     public function conexoes()
     {
@@ -48,6 +68,11 @@ class NetworkSwitch extends Model implements \OwenIt\Auditing\Contracts\Auditabl
     public function getQtdePortasAttribute()
     {
         return $this->modeloSwitch?->qtde_portas ?? 0;
+    }
+
+    public function rotuloAuditoria(): string
+    {
+        return 'Switch ' . ($this->hostname ?: '#' . $this->getKey());
     }
 
 }
