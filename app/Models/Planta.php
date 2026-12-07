@@ -188,4 +188,36 @@ class Planta extends Model implements \OwenIt\Auditing\Contracts\Auditable
     {
         return $this->name . ($this->predio ? ' (' . $this->predio->nome . ')' : '');
     }
+
+    /**
+     * Andar da planta, tirado do nome: Subsolo = -1 (Subsolo 2 = -2), Térreo = 0,
+     * "Pavimento 2" / "2º andar" / "Andar 2" = 2, Cobertura = 99. Null se o nome não disser.
+     */
+    public function getAndarAttribute(): ?int
+    {
+        $nome = mb_strtolower((string) $this->name);
+        if (preg_match('/sub-?solo\D*(\d+)?/u', $nome, $m)) {
+            return -(int) ($m[1] ?? 1);
+        }
+        if (str_contains($nome, 'térreo') || str_contains($nome, 'terreo')) {
+            return 0;
+        }
+        if (str_contains($nome, 'cobertura')) {
+            return 99;
+        }
+        if (preg_match('/(\d+)\s*(º|°|o)?\s*(andar|pavimento|piso)|(andar|pavimento|piso)\s*(\d+)/u', $nome, $m)) {
+            return (int) ($m[1] !== '' ? $m[1] : $m[5]);
+        }
+        return null;
+    }
+
+    /** Plantas de um prédio do andar mais alto para o mais baixo (sem andar no nome vão para o fim, por nome) */
+    public static function empilhar($plantas)
+    {
+        return collect($plantas)->sortBy([
+            fn ($a, $b) => is_null($a->andar) <=> is_null($b->andar),
+            fn ($a, $b) => $b->andar <=> $a->andar,
+            fn ($a, $b) => strnatcasecmp($a->name, $b->name),
+        ])->values();
+    }
 }

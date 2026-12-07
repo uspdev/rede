@@ -4,6 +4,7 @@
 <script src="https://unpkg.com/@panzoom/panzoom@4.5.1/dist/panzoom.min.js"></script>
 @php
     $publico = $publico ?? false;                       // visualização pública: só leitura
+    $embed = $embed ?? false;                           // dentro da página do prédio (todas as plantas empilhadas)
     $urlImagem = $urlImagem ?? route('plantas.show', ['predio' => $planta->predio_id, 'planta' => $planta]);
     $salasPlanta = $salasPlanta ?? \App\Models\Sala::where('planta_id', $planta->id)->whereNotNull('x')->whereNotNull('y')->get();
     $recorte = $planta->estilosRecorte();
@@ -89,10 +90,21 @@
     .wf-toast { position: fixed; right: 20px; bottom: 20px; z-index: 1090; padding: 9px 14px; border-radius: 6px; color: #fff; font-size: 13px; background: #198754; opacity: 0; transform: translateY(10px); transition: opacity .2s, transform .2s; pointer-events: none; }
     .wf-toast.show { opacity: 1; transform: none; }
     .wf-toast.err { background: #dc3545; }
+
+    /* Embutida na página do prédio: só a planta, sem o cabeçalho do site nem a lista lateral.
+       Banda, intensidade, contorno e salas ficam na barra da página do prédio. */
+    body.wf-embed { background: #fff; overflow: hidden; }
+    body.wf-embed #skin_header, body.wf-embed #skin_login_bar, body.wf-embed #menu, body.wf-embed footer,
+    body.wf-embed .wf-cabecalho, body.wf-embed .wf-lado, body.wf-embed .wf-comum { display: none !important; }
+    body.wf-embed > .container-fluid, body.wf-embed #content { padding: 0 !important; margin: 0 !important; max-width: none !important; }
+    body.wf-embed .row { margin: 0 !important; }
+    body.wf-embed .wf-barra { margin-bottom: 4px; padding: 3px 8px; }
+    body.wf-embed .alert { margin-bottom: 4px; }
 </style>
+@if($embed)<script>document.body.classList.add('wf-embed');</script>@endif
 
 <div data-foco-alvo>
-<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2 wf-cabecalho">
     <div>
         @if($publico)
             <h1 class="h4 mb-0"><i class="fas fa-wifi"></i> Wi-Fi: {{ $planta->predio?->nome }}</h1>
@@ -117,7 +129,7 @@
     </div>
 </div>
 
-@if($publico)
+@if($publico && !$embed)
     {{-- abas: todas as plantas do prédio --}}
     <ul class="nav nav-pills mb-2 flex-wrap gap-1">
         @foreach($plantasPredio as $p)
@@ -140,14 +152,14 @@
 @endif
 
 <div class="wf-barra">
-    <strong>Banda:</strong>
+    <span class="wf-comum d-inline-flex align-items-center gap-2"><strong>Banda:</strong>
     <div class="btn-group btn-group-sm wf-banda" role="group">
         <button type="button" class="btn btn-outline-primary" data-banda="5g">5 GHz</button>
         <button type="button" class="btn btn-outline-primary" data-banda="2g">2,4 GHz</button>
-    </div>
-    <span class="sep"></span>
-    <label class="mb-0 d-inline-flex align-items-center gap-1">Intensidade <input type="range" id="wf-opacidade" min="0.2" max="1" step="0.05" value="0.8"></label>
-    <label class="mb-0 d-inline-flex align-items-center gap-1" title="Até que sinal o mapa é colorido; a linha marca essa borda">Contorno em
+    </div></span>
+    <span class="sep wf-comum"></span>
+    <label class="mb-0 d-inline-flex align-items-center gap-1 wf-comum">Intensidade <input type="range" id="wf-opacidade" min="0.2" max="1" step="0.05" value="0.8"></label>
+    <label class="mb-0 d-inline-flex align-items-center gap-1 wf-comum" title="Até que sinal o mapa é colorido; a linha marca essa borda">Contorno em
         <select id="wf-limite" class="form-select form-select-sm" style="width: auto;">
             <option value="-50">−50 dBm (amarelo)</option>
             <option value="-60">−60 dBm (verde)</option>
@@ -156,9 +168,10 @@
             <option value="-85">−85 dBm (limite)</option>
         </select>
     </label>
-    <label class="mb-0 d-inline-flex align-items-center gap-1"><input type="checkbox" id="wf-ver-salas" checked> Nomes das salas</label>
+    <label class="mb-0 d-inline-flex align-items-center gap-1 wf-comum"><input type="checkbox" id="wf-ver-salas" checked> Nomes das salas</label>
     <label class="mb-0 d-inline-flex align-items-center gap-1" @if($publico) style="display: none !important;" @endif><input type="checkbox" id="wf-ver-paredes"> Ver paredes detectadas</label>
-    <span class="sep"></span>
+    <span class="sep wf-comum"></span>
+    @if($embed)<span class="text-muted small">Ctrl + roda do mouse: zoom · arraste para mover</span>@endif
     <button type="button" class="btn btn-light btn-sm" id="btnZoomIn">+</button>
     <button type="button" class="btn btn-light btn-sm" id="btnZoomOut">−</button>
     <button type="button" class="btn btn-light btn-sm" id="btnZoomReset">Zoom</button>
@@ -340,6 +353,7 @@
     // ===================== Dados =====================
     const PLANTA_ID = @json($planta->id);
     const PUBLICO = @json($publico);
+    const EMBED = @json($embed);
     if (PUBLICO) document.body.classList.add('wf-publico');
     const VB = @json($viewBox);
     const ESCALA = @json($planta->escala_m_por_unidade);     // metros por unidade do desenho (null = sem escala)
@@ -1153,7 +1167,9 @@
         // O quadro ganha a altura da planta (até 78% da tela), e a primeira visão mostra a planta inteira
         const ajustarQuadro = () => {
             if (!viewport.closest('.modo-foco')) {
-                viewport.style.height = Math.min(window.innerHeight * 0.78, alvo.offsetHeight + 2) + 'px';
+                // embutida: o limite é a tela da página do prédio (a janela do iframe acompanha o conteúdo)
+                const tela = EMBED ? (window.parent.innerHeight || 800) : window.innerHeight;
+                viewport.style.height = Math.min(tela * 0.78, alvo.offsetHeight + 2) + 'px';
             }
         };
         ajustarQuadro();
@@ -1170,7 +1186,8 @@
         };
         setTimeout(enquadrar, 50);
         window.addEventListener('resize', () => { ajustarQuadro(); enquadrar(); });
-        viewport.addEventListener('wheel', panzoom.zoomWithWheel);
+        // embutida, a roda rola a página do prédio; zoom só com Ctrl (ou ⌘)
+        viewport.addEventListener('wheel', e => { if (!EMBED || e.ctrlKey || e.metaKey) panzoom.zoomWithWheel(e); });
         alvo.addEventListener('panzoomchange', ajustarInverso);
         $('btnZoomIn').addEventListener('click', panzoom.zoomIn);
         $('btnZoomOut').addEventListener('click', panzoom.zoomOut);

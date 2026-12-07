@@ -81,21 +81,31 @@ class PlantaWifiController extends Controller
     }
 
     /**
-     * Visualização PÚBLICA (sem login) da cobertura Wi-Fi do prédio: todas as plantas,
-     * APs e nomes das salas. Somente leitura.
+     * Visualização PÚBLICA (sem login) da cobertura Wi-Fi do prédio: as plantas empilhadas,
+     * do andar mais alto para o mais baixo, cada uma num quadro (?embed=1). Somente leitura.
+     * Com a planta no endereço, a página abre rolada até ela.
      */
-    public function publico(Predio $predio, ?Planta $planta = null)
+    public function publico(Request $request, Predio $predio, ?Planta $planta = null)
     {
-        $plantas = $predio->plantas()->orderBy('name')->get();
         if ($planta && $planta->predio_id !== $predio->id) {
             abort(404);
         }
-        $planta = $planta ?? $plantas->first();
-        if (!$planta) {
+        $plantas = Planta::empilhar($predio->plantas()->get());
+        if ($plantas->isEmpty()) {
             return view('plantas.wifi-vazio', ['predio' => $predio]);
         }
-        $planta->setRelation('predio', $predio);
 
+        if (!$request->boolean('embed') || !$planta) {
+            $aps = $predio->aps()->whereNotNull('planta_id')->get(['id', 'planta_id'])->countBy('planta_id');
+            return view('plantas.wifi-predio', [
+                'predio' => $predio,
+                'plantas' => $plantas,
+                'apsPorPlanta' => $aps,
+                'foco' => $planta?->id,
+            ]);
+        }
+
+        $planta->setRelation('predio', $predio);
         return view('plantas.wifi', [
             'planta' => $planta,
             'viewBox' => $planta->viewBox(),
@@ -103,6 +113,7 @@ class PlantaWifiController extends Controller
             'tipos' => TipoAp::all()->keyBy('id'),
             'config' => $planta->wifiConfig(),
             'publico' => true,
+            'embed' => true,
             'plantasPredio' => $plantas,
             'salasPlanta' => Sala::where('planta_id', $planta->id)->whereNotNull('x')->whereNotNull('y')->orderBy('nome')->get(),
             'urlImagem' => route('wifi.planta.imagem', ['planta' => $planta]),
