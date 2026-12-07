@@ -116,7 +116,7 @@ class ApController extends Controller
         }
 
         // equipamentos dessas redes que ainda não são AP (mais o do próprio AP)
-        $equipamentos = Equipamento::whereIn('rede_id', array_keys($tiposPorRede))
+        $equipamentos = Equipamento::ativos()->whereIn('rede_id', array_keys($tiposPorRede))
             ->where(fn ($q) => $q->whereDoesntHave('ap')->orWhere('id', $ap->equipamento_id))
             ->get()
             ->each(fn ($e) => $e->tipos_ap = $tiposPorRede[$e->rede_id] ?? [])

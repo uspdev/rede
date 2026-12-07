@@ -4,8 +4,10 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 
-class PatchPanel extends Model
+class PatchPanel extends Model implements \OwenIt\Auditing\Contracts\Auditable
 {
+    use Concerns\Auditado;
+
     protected $fillable = [
         'nome',
         'rack_id',
@@ -50,5 +52,10 @@ class PatchPanel extends Model
         return $this->belongsToMany(TipoPorta::class, 'patch_panel_sala', 'patch_panel_id', 'tipo_porta_id')
                 ->withPivot('porta', 'sala_id')
                 ->withTimestamps();
+    }
+
+    public function rotuloAuditoria(): string
+    {
+        return 'Patch panel ' . $this->nome . ($this->rack ? ' (rack ' . $this->rack->nome . ')' : '');
     }
 }

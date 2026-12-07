@@ -8,8 +8,10 @@ use Illuminate\Database\Eloquent\Model;
  * Tipo de porta de switch (ex.: Acesso, Uplink, Câmeras), com as redes da porta:
  * no máximo uma untagged e várias tagged.
  */
-class TipoPortaSwitch extends Model
+class TipoPortaSwitch extends Model implements \OwenIt\Auditing\Contracts\Auditable
 {
+    use Concerns\Auditado;
+
     protected $table = 'tipo_portas_switch';
 
     protected $fillable = [
@@ -74,6 +76,10 @@ class TipoPortaSwitch extends Model
         if ($untaggedId) {
             $sync[$untaggedId] = ['tagged' => false];
         }
+        $resumo = fn () => $this->redes()->get()
+            ->map(fn ($r) => $r->nome . ($r->pivot->tagged ? ' (tagged)' : ' (untagged)'))->implode(', ');
+        $antes = $resumo();
         $this->redes()->sync($sync);
+        \App\Support\Auditoria::registrar($this, ['redes' => $antes], ['redes' => $resumo()]);
     }
 }

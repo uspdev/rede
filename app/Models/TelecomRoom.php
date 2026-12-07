@@ -7,8 +7,10 @@ use Illuminate\Database\Eloquent\Model;
 /**
  * Telecommunications Room (TR): sala técnica do prédio que abriga os racks.
  */
-class TelecomRoom extends Model
+class TelecomRoom extends Model implements \OwenIt\Auditing\Contracts\Auditable
 {
+    use Concerns\Auditado;
+
     protected $table = 'telecom_rooms';
 
     protected $fillable = [

@@ -7,8 +7,10 @@ use Illuminate\Database\Eloquent\Model;
 /**
  * Patch cord ligando uma porta de switch a uma porta de patch panel.
  */
-class Conexao extends Model
+class Conexao extends Model implements \OwenIt\Auditing\Contracts\Auditable
 {
+    use Concerns\Auditado;
+
     protected $table = 'conexoes';
 
     protected $fillable = [
@@ -55,5 +57,10 @@ class Conexao extends Model
     public function user()
     {
         return $this->belongsTo(User::class);
+    }
+
+    public function rotuloAuditoria(): string
+    {
+        return 'Patch panel ' . ($this->patchPanel?->nome ?? '?') . ", porta {$this->porta_patch_panel} ↔ switch " . ($this->networkSwitch?->hostname ?? '?') . ", porta {$this->porta_switch}";
     }
 }

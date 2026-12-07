@@ -10,8 +10,10 @@ use Illuminate\Database\Eloquent\Model;
  *  - dhcp_global: parâmetros globais do dhcpd.conf (as linhas "option x y;" também vão para o Kea);
  *  - shared_network: shared-networks além da default, separadas por vírgula.
  */
-class Config extends Model
+class Config extends Model implements \OwenIt\Auditing\Contracts\Auditable
 {
+    use Concerns\Auditado;
+
     protected $fillable = ['key', 'value'];
 
     public const CHAVES = ['dhcp_global', 'shared_network'];

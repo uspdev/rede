@@ -1,38 +1,46 @@
-{{-- Histórico de alterações (owen-it/laravel-auditing). Uso: @include('partials.auditoria', ['model' => $x]) --}}
-@php $eventos = ['created' => 'criou', 'updated' => 'alterou', 'deleted' => 'excluiu', 'restored' => 'restaurou']; @endphp
+{{--
+    Histórico de alterações de um registro. Uso: @include('partials.auditoria', ['model' => $x])
+    'filhos' (opcional): registros ligados cujo histórico entra junto, mesmo os já excluídos,
+    como [[PortaSwitch::class, 'network_switch_id'], ...] (a coluna aponta para $model).
+--}}
+@php
+    $limite = 50;
+    $filhos = $filhos ?? [];
+    $auditsModel = \OwenIt\Auditing\Models\Audit::query()->with('user', 'auditable')
+        ->where(function ($q) use ($model, $filhos) {
+            $q->where(fn ($q) => $q->where('auditable_type', $model->getMorphClass())->where('auditable_id', $model->getKey()));
+            foreach ($filhos as [$classe, $coluna]) {
+                // a coluna pode estar nos valores antigos (exclusão) ou novos (criação/alteração)
+                $q->orWhere(fn ($q) => $q->where('auditable_type', (new $classe)->getMorphClass())
+                    ->where(fn ($q) => $q->whereRaw("JSON_VALUE(old_values, '$.{$coluna}') = ?", [$model->getKey()])
+                        ->orWhereRaw("JSON_VALUE(new_values, '$.{$coluna}') = ?", [$model->getKey()])));
+            }
+        })
+        ->latest('id')->limit($limite + 1)->get();
+    $temMais = $auditsModel->count() > $limite;
+    $auditsModel = $auditsModel->take($limite);
+    \App\Support\Auditoria::preparar($auditsModel);
+@endphp
+@include('partials.auditoria-estilos')
 <div class="card mt-3">
-    <div class="card-header"><strong><i class="fas fa-history"></i> Histórico</strong></div>
-    <div class="card-body p-0">
-        @if($model->audits->isEmpty())
-            <p class="text-muted small m-3">Sem alterações registradas.</p>
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <strong><i class="fas fa-history"></i> Histórico</strong>
+        @can('admin')
+            <a href="{{ route('log.index', ['tipo' => $model->getMorphClass(), 'registro' => $model->getKey()]) }}" class="small">ver no log <i class="fas fa-external-link-alt"></i></a>
+        @endcan
+    </div>
+    <div class="card-body">
+        @if($auditsModel->isEmpty())
+            <p class="text-muted small mb-0">Sem alterações registradas.</p>
         @else
-            <div class="table-responsive">
-                <table class="table table-sm mb-0">
-                    <thead class="table-light">
-                        <tr><th style="width: 140px;">Data</th><th style="width: 220px;">Quem</th><th>Mudanças</th></tr>
-                    </thead>
-                    <tbody>
-                        @foreach($model->audits->sortByDesc('id') as $audit)
-                            <tr>
-                                <td class="small text-nowrap">{{ $audit->created_at?->format('d/m/Y H:i') }}</td>
-                                <td class="small">{{ $audit->user?->name ?? 'sistema' }} <span class="text-muted">{{ $eventos[$audit->event] ?? $audit->event }}</span></td>
-                                <td class="small">
-                                    @php
-                                        $antes = (array) ($audit->old_values ?? []);
-                                        $depois = (array) ($audit->new_values ?? []);
-                                        $mostrar = fn ($v) => is_scalar($v) || is_null($v) ? (string) $v : json_encode($v, JSON_UNESCAPED_UNICODE);
-                                    @endphp
-                                    @foreach(array_unique(array_merge(array_keys($antes), array_keys($depois))) as $campo)
-                                        <strong>{{ $campo }}:</strong>
-                                        @if(array_key_exists($campo, $antes)){{ $mostrar($antes[$campo]) }} <strong>&rarr;</strong>@endif
-                                        {{ $mostrar($depois[$campo] ?? null) }}<br>
-                                    @endforeach
-                                </td>
-                            </tr>
-                        @endforeach
-                    </tbody>
-                </table>
+            <div class="aud-lista">
+                @foreach($auditsModel as $audit)
+                    @include('partials.auditoria-item', ['audit' => $audit, 'mostrarRegistro' => $audit->auditable_type !== $model->getMorphClass() || $audit->auditable_id != $model->getKey()])
+                @endforeach
             </div>
+            @if($temMais)
+                <p class="small text-muted mb-0">Mostrando as {{ $limite }} alterações mais recentes. <a href="{{ route('log.index', ['tipo' => $model->getMorphClass(), 'registro' => $model->getKey()]) }}">Ver todas no log</a>.</p>
+            @endif
         @endif
     </div>
 </div>

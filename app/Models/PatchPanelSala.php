@@ -4,8 +4,10 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Relations\Pivot;
 
-class PatchPanelSala extends Pivot
+class PatchPanelSala extends Pivot implements \OwenIt\Auditing\Contracts\Auditable
 {
+    use Concerns\Auditado;
+
     protected $table = 'patch_panel_sala';
 
     // A tabela tem id autoincremento; sem isto, Pivot::create() não devolve o id gerado
@@ -51,5 +53,10 @@ class PatchPanelSala extends Pivot
     public function planta()
     {
         return $this->belongsTo(Planta::class);
+    }
+
+    public function rotuloAuditoria(): string
+    {
+        return 'Patch panel ' . ($this->patchPanel?->nome ?? '?') . ", porta {$this->porta}" . ($this->sala ? ' → ' . $this->sala->nome : '');
     }
 }

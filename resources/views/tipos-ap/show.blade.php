@@ -101,6 +101,8 @@
         @endif
     </div>
 </div>
+
+@include('partials.auditoria', ['model' => $tipo, 'filhos' => [[\App\Models\Ap::class, 'tipo_ap_id']]])
 @endsection
 
 @section('javascripts_bottom')

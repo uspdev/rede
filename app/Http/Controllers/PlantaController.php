@@ -92,13 +92,11 @@ class PlantaController extends Controller
 
         $planta->save();
 
-        PatchPanelSala::where('planta_id', $planta->id)->update(['visible' => false]);
-
-        $pontosVisiveis = $request->input('pontos_visiveis', []);
-        if (!empty($pontosVisiveis)) {
-            PatchPanelSala::whereIn('id', $pontosVisiveis)
-                ->where('planta_id', $planta->id)
-                ->update(['visible' => true]);
+        // um a um, para só os pontos que mudaram ficarem no log
+        $pontosVisiveis = array_map('intval', $request->input('pontos_visiveis', []));
+        foreach (PatchPanelSala::where('planta_id', $planta->id)->get() as $ponto) {
+            $ponto->visible = in_array($ponto->id, $pontosVisiveis, true);
+            $ponto->save();
         }
 
         return redirect()->route('plantas.index', ['predio' => $planta->predio_id])
@@ -338,7 +336,7 @@ class PlantaController extends Controller
         Gate::authorize('admin');
 
         // Zera as coordenadas x e y de todas as marcações vinculadas a esta planta
-        PatchPanelSala::where('id', $patch_panel_sala_id)->update([
+        PatchPanelSala::whereKey($patch_panel_sala_id)->get()->each->update([
             'x' => null,
             'y' => null,
             'planta_id' => null,

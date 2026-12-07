@@ -72,4 +72,6 @@
         </div>
     </div>
 </div>
+
+@include('partials.auditoria', ['model' => $predio, 'filhos' => [[\App\Models\Sala::class, 'predio_id'], [\App\Models\TelecomRoom::class, 'predio_id'], [\App\Models\Rack::class, 'predio_id'], [\App\Models\Ap::class, 'predio_id'], [\App\Models\Planta::class, 'predio_id']]])
 @endsection

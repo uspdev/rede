@@ -65,4 +65,6 @@
     </div>
 </div>
 
+
+@include('partials.auditoria', ['model' => $sala, 'filhos' => [[\App\Models\PatchPanelSala::class, 'sala_id']]])
 @endsection

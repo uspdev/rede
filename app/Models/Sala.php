@@ -4,8 +4,10 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 
-class Sala extends Model
+class Sala extends Model implements \OwenIt\Auditing\Contracts\Auditable
 {
+    use Concerns\Auditado;
+
     protected $fillable = [
         'nome',
         'descricao',
@@ -40,5 +42,10 @@ class Sala extends Model
     public function planta()
     {
         return $this->belongsTo(Planta::class);
+    }
+
+    public function rotuloAuditoria(): string
+    {
+        return $this->nome . ($this->predio ? ' (' . $this->predio->nome . ')' : '');
     }
 }

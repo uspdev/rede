@@ -29,7 +29,7 @@ class TipoApController extends Controller
     {
         Gate::authorize('admin');
         $tipo = TipoAp::create($request->safe()->except('redes') + ['user_id' => auth()->id()]);
-        $tipo->redes()->sync($request->validated('redes') ?? []);
+        $tipo->sincronizarRedes($request->validated('redes') ?? []);
         session()->flash('alert-success', 'Tipo de AP cadastrado com sucesso!');
         return redirect()->route('tipos-ap.index');
     }
@@ -66,7 +66,7 @@ class TipoApController extends Controller
     {
         Gate::authorize('admin');
         $tipoAp->update($request->safe()->except('redes') + ['user_id' => auth()->id()]);
-        $tipoAp->redes()->sync($request->validated('redes') ?? []);
+        $tipoAp->sincronizarRedes($request->validated('redes') ?? []);
         session()->flash('alert-success', 'Tipo de AP atualizado com sucesso!');
         return redirect()->route('tipos-ap.index');
     }

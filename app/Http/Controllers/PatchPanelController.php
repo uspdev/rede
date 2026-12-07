@@ -113,15 +113,16 @@ class PatchPanelController extends Controller
             return redirect()->route('patch-panels.show', ['patchPanel' => $patchPanel]);
         }
 
-        $dadosVinculo = [
-            'porta' => $porta, 
+        // pelo model (e não attach) para ficar no log
+        PatchPanelSala::create([
+            'patch_panel_id' => $patchPanel->id,
+            'sala_id' => $request->sala_id,
+            'porta' => $porta,
             'user_id' => auth()->id(),
             'comentario' => $request->comentario,
             'tamanho' => $request->tamanho,
-            'tipo_porta_id' => $request->tipo_porta_id // Pode ser null
-        ];
-
-        $patchPanel->salas()->attach($request->sala_id, $dadosVinculo);
+            'tipo_porta_id' => $request->tipo_porta_id, // pode ser null
+        ]);
         
         session()->flash('alert-success', 'Porta vinculada com sucesso!');
         return redirect()->route('patch-panels.show', ['patchPanel' => $patchPanel]);
@@ -132,7 +133,7 @@ class PatchPanelController extends Controller
         Gate::authorize('admin');
         $porta = $request->query('porta');
 
-        $patchPanel->salas()->wherePivot('porta', $porta)->detach($sala->id);
+        PatchPanelSala::where('patch_panel_id', $patchPanel->id)->where('sala_id', $sala->id)->where('porta', $porta)->get()->each->delete();
         session()->flash('alert-success', 'Porta desvinculada com sucesso!');
         return redirect()->route('patch-panels.show', ['patchPanel' => $patchPanel]);
     }
@@ -174,14 +175,12 @@ class PatchPanelController extends Controller
         ]);
 
         // Atualizar o tipo de porta no vínculo
-        $patchPanel->salas()
-            ->wherePivot('porta', $porta)
-            ->where('sala_id', $sala->id)
-            ->updateExistingPivot($sala->id, [
+        PatchPanelSala::where('patch_panel_id', $patchPanel->id)->where('sala_id', $sala->id)->where('porta', $porta)
+            ->get()->each->update([
                 'tipo_porta_id' => $request->tipo_porta_id,
                 'comentario' => $request->comentario,
                 'tamanho' => $request->tamanho,
-                'updated_at' => now()
+                'user_id' => auth()->id(),
             ]);
 
         session()->flash('alert-success', 'Tipo de porta atualizado com sucesso!');
@@ -234,7 +233,9 @@ class PatchPanelController extends Controller
     {
         Gate::authorize('admin');
 
-        $removidos = PatchPanelSala::where('patch_panel_id', $patchPanel->id)->where('porta', $porta)->delete();
+        $vinculos = PatchPanelSala::where('patch_panel_id', $patchPanel->id)->where('porta', $porta)->get();
+        $vinculos->each->delete();
+        $removidos = $vinculos->count();
 
         if ($removidos) {
             session()->flash('alert-success', "Porta {$porta} do patch panel {$patchPanel->nome} desvinculada.");
@@ -282,8 +283,9 @@ class PatchPanelController extends Controller
         $rack = $patchPanel->rack;
 
         $totais = DB::transaction(function () use ($patchPanel) {
-            $conexoes = $patchPanel->conexoes()->delete();
-            $salas = PatchPanelSala::where('patch_panel_id', $patchPanel->id)->delete();
+            // um a um, para cada exclusão ficar no log
+            $conexoes = $patchPanel->conexoes()->get()->each->delete()->count();
+            $salas = PatchPanelSala::where('patch_panel_id', $patchPanel->id)->get()->each->delete()->count();
             $patchPanel->delete();
             return compact('conexoes', 'salas');
         });

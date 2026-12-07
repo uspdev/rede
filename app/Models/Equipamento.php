@@ -4,32 +4,55 @@ namespace App\Models;
 
 use App\Support\NetworkOps;
 use Illuminate\Database\Eloquent\Model;
-use OwenIt\Auditing\Contracts\Auditable;
 
 /**
  * Equipamento identificado pelo MAC address, com IP fixo numa rede (DHCP).
+ * Desativado = sem IP e sem rede: não vai para o DHCP nem aparece como AP disponível.
  */
-class Equipamento extends Model implements Auditable
+class Equipamento extends Model implements \OwenIt\Auditing\Contracts\Auditable
 {
-    use \OwenIt\Auditing\Auditable;
+    use Concerns\Auditado;
+
 
     protected $fillable = [
-        'patrimonio', 'descricao', 'macaddress', 'local', 'vencimento',
-        'user_id',
+        'patrimonio', 'descricao', 'macaddress', 'local', 'ativo',
     ];
 
     protected $casts = [
-        'vencimento' => 'date',
+        'ativo' => 'boolean',
     ];
+
+    protected $attributes = [
+        'ativo' => true,
+    ];
+
+    /**
+     * Ativo <=> tem IP: desativar tira IP e rede; ficar sem IP (ex.: alocação que falhou) desativa.
+     */
+    protected static function booted(): void
+    {
+        static::saving(function (Equipamento $e) {
+            if (!$e->ativo || !$e->ip) {
+                $e->ativo = false;
+                $e->ip = null;
+                $e->rede_id = null;
+            }
+        });
+    }
+
+    public function scopeAtivos($query)
+    {
+        return $query->where('ativo', true);
+    }
+
+    public function scopeDesativados($query)
+    {
+        return $query->where('ativo', false);
+    }
 
     public function rede()
     {
         return $this->belongsTo(Rede::class);
-    }
-
-    public function user()
-    {
-        return $this->belongsTo(User::class);
     }
 
     public function files()
@@ -60,8 +83,8 @@ class Equipamento extends Model implements Auditable
         return $this->patrimonio ?: $this->macaddress;
     }
 
-    public function getVencidoAttribute(): bool
+    public function rotuloAuditoria(): string
     {
-        return $this->vencimento && $this->vencimento->isPast();
+        return $this->patrimonio ? "{$this->patrimonio} ({$this->macaddress})" : (string) $this->macaddress;
     }
 }

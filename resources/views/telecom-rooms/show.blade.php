@@ -50,4 +50,6 @@
     </div>
 </div>
 <style>.rack-card { transition: box-shadow .15s, transform .15s; } .rack-card:hover { transform: translateY(-2px); box-shadow: 0 .5rem 1rem rgba(0,0,0,.12) !important; }</style>
+
+@include('partials.auditoria', ['model' => $tr, 'filhos' => [[\App\Models\Rack::class, 'telecom_room_id']]])
 @endsection

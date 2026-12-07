@@ -4,8 +4,10 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 
-class ModeloSwitch extends Model
+class ModeloSwitch extends Model implements \OwenIt\Auditing\Contracts\Auditable
 {
+    use Concerns\Auditado;
+
 
     protected $casts = [
         'poe' => 'boolean',

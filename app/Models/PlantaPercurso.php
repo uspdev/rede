@@ -8,8 +8,10 @@ use Illuminate\Database\Eloquent\Model;
  * Percurso de infraestrutura desenhado sobre a planta (eletrocalha, canaleta, duto).
  * Os pontos ficam em % da imagem inteira da planta: [[x, y], ...].
  */
-class PlantaPercurso extends Model
+class PlantaPercurso extends Model implements \OwenIt\Auditing\Contracts\Auditable
 {
+    use Concerns\Auditado;
+
     protected $table = 'planta_percursos';
 
     /** Tipos e como cada um é desenhado */
@@ -75,5 +77,10 @@ class PlantaPercurso extends Model
             'pontos' => $this->pontos,
             'descricao' => $this->descricao,
         ];
+    }
+
+    public function rotuloAuditoria(): string
+    {
+        return ($this->tipo ?: 'percurso') . ' na planta ' . ($this->planta?->name ?? '#' . $this->planta_id);
     }
 }

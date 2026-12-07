@@ -84,7 +84,7 @@ return [
     |
     */
 
-    'exclude' => [],
+    'exclude' => ['user_id', 'created_at', 'updated_at'],
 
     /*
     |--------------------------------------------------------------------------
@@ -101,7 +101,7 @@ return [
     |
     */
 
-    'empty_values' => true,
+    'empty_values' => false,
     'allowed_empty_values' => [
         'retrieved',
     ],

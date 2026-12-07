@@ -283,6 +283,8 @@
     </div>
 </div>
 
+
+@include('partials.auditoria', ['model' => $rack, 'filhos' => [[\App\Models\NetworkSwitch::class, 'rack_id'], [\App\Models\PatchPanel::class, 'rack_id']]])
 @endsection
 
 @section('javascripts_bottom')

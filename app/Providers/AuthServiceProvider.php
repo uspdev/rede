@@ -25,6 +25,7 @@ class AuthServiceProvider extends ServiceProvider
     {
         $this->registerPolicies();
 
-        //
+        // menu/tela de equipamentos: admin ou administrador de alguma rede
+        Gate::define('equipamentos', fn ($user) => Gate::forUser($user)->allows('viewAny', \App\Models\Equipamento::class));
     }
 }

@@ -174,13 +174,10 @@ class RackController extends Controller
         ]);
 
         foreach ($request->itens as $item) {
-            if ($item['tipo'] === 'switch') {
-                NetworkSwitch::where('id', $item['id'])->where('rack_id', $rack->id)
-                    ->update(['ordem' => $item['ordem']]);
-            } else {
-                PatchPanel::where('id', $item['id'])->where('rack_id', $rack->id)
-                    ->update(['ordem' => $item['ordem']]);
-            }
+            // pelo model, para a mudança de posição ficar no log
+            $classe = $item['tipo'] === 'switch' ? NetworkSwitch::class : PatchPanel::class;
+            $classe::where('id', $item['id'])->where('rack_id', $rack->id)->get()
+                ->each->update(['ordem' => $item['ordem']]);
         }
 
         return response()->json(['success' => true]);

@@ -37,6 +37,55 @@
 </div>
 
 <div class="card mt-3">
+    <div class="card-header">
+        <strong><i class="fas fa-user-shield"></i> Administradores da rede</strong>
+        <span class="badge badge-secondary ms-1">{{ $rede->administradores->count() }}</span>
+    </div>
+    <div class="card-body">
+        <p class="small text-muted mb-3">
+            Pessoas que não são administradoras do sistema mas podem <strong>cadastrar, alterar, desativar e remover os equipamentos desta rede</strong>.
+            Elas não veem nem alteram os parâmetros da rede (IP, gateway, DHCP...) nem as outras redes.
+        </p>
+
+        @if($rede->administradores->isNotEmpty())
+            <ul class="list-group mb-3" style="max-width: 640px;">
+                @foreach($rede->administradores as $adm)
+                    <li class="list-group-item d-flex justify-content-between align-items-center py-2">
+                        <span>
+                            <i class="fas fa-user text-secondary me-1"></i> {{ $adm->name }}
+                            @if($adm->codpes)<small class="text-muted ms-1">{{ $adm->codpes }}</small>@endif
+                            <small class="text-muted ms-2" title="Desde">desde {{ $adm->pivot->created_at?->format('d/m/Y') }}</small>
+                        </span>
+                        <form action="{{ route('redes.administradores.destroy', [$rede, $adm]) }}" method="POST" class="mb-0">
+                            @csrf @method('DELETE')
+                            <button class="btn btn-outline-danger btn-sm" data-confirm="Tirar de {{ $adm->name }} a administração dos equipamentos da rede {{ $rede->nome }}?" onclick="return confirm(this.dataset.confirm)">
+                                <i class="fas fa-user-minus"></i> Remover
+                            </button>
+                        </form>
+                    </li>
+                @endforeach
+            </ul>
+        @endif
+
+        <form action="{{ route('redes.administradores.store', $rede) }}" method="POST" class="d-flex gap-2 align-items-start flex-wrap" style="max-width: 640px;">
+            @csrf
+            <div class="flex-grow-1">
+                <input type="text" class="form-control form-control-sm @error('pessoa') is-invalid @enderror" name="pessoa" list="lista-usuarios"
+                       value="{{ old('pessoa') }}" placeholder="Número USP ou nome de quem já entrou no sistema" autocomplete="off" required>
+                @error('pessoa')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                <datalist id="lista-usuarios">
+                    @foreach($usuarios->whereNotIn('id', $rede->administradores->pluck('id')) as $u)
+                        <option value="{{ $u->name }}{{ $u->codpes ? ' (' . $u->codpes . ')' : '' }}"></option>
+                    @endforeach
+                </datalist>
+                <small class="text-muted">Quem nunca entrou no sistema pode ser adicionado pelo número USP.</small>
+            </div>
+            <button class="btn btn-success btn-sm"><i class="fas fa-user-plus"></i> Adicionar</button>
+        </form>
+    </div>
+</div>
+
+<div class="card mt-3">
     <div class="card-header d-flex justify-content-between align-items-center">
         <strong><i class="fas fa-desktop"></i> Equipamentos nesta rede ({{ $equipamentos->count() }})</strong>
         <a href="{{ route('equipamentos.index', ['rede_id' => $rede->id]) }}" class="small">abrir na busca</a>
@@ -48,7 +97,7 @@
             <div class="table-responsive">
                 <table class="table table-sm table-hover mb-0">
                     <thead class="table-light">
-                        <tr><th>IP</th><th>MAC address</th><th>Patrimônio</th><th>Local</th><th>Responsável</th><th>Descrição</th></tr>
+                        <tr><th>IP</th><th>MAC address</th><th>Patrimônio</th><th>Local</th><th>Descrição</th></tr>
                     </thead>
                     <tbody>
                         @foreach($equipamentos as $equipamento)
@@ -57,7 +106,6 @@
                                 <td><a href="{{ route('equipamentos.show', $equipamento) }}"><code>{{ $equipamento->macaddress }}</code></a></td>
                                 <td>{{ $equipamento->patrimonio }}</td>
                                 <td>{{ $equipamento->local }}</td>
-                                <td>{{ $equipamento->user?->name }}</td>
                                 <td class="small">{{ \Illuminate\Support\Str::limit($equipamento->descricao, 100) }}</td>
                             </tr>
                         @endforeach

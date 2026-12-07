@@ -114,7 +114,7 @@ class NetworkSwitchController extends Controller
         ]);
 
         if (empty($dados['tipo_porta_switch_id'])) {
-            PortaSwitch::where('network_switch_id', $switch->id)->where('porta', $porta)->delete();
+            PortaSwitch::where('network_switch_id', $switch->id)->where('porta', $porta)->get()->each->delete();
             return response()->json(['success' => true, 'tipo' => null]);
         }
 
@@ -146,24 +146,18 @@ class NetworkSwitchController extends Controller
         $portas = array_map('intval', $dados['portas']);
         $tipoId = $dados['tipo_porta_switch_id'] ?? null;
 
+        // porta a porta (e não upsert) para cada mudança ficar no log
         DB::transaction(function () use ($switch, $portas, $tipoId) {
             if (!$tipoId) {
-                PortaSwitch::where('network_switch_id', $switch->id)->whereIn('porta', $portas)->delete();
+                PortaSwitch::where('network_switch_id', $switch->id)->whereIn('porta', $portas)->get()->each->delete();
                 return;
             }
-            $agora = now();
-            PortaSwitch::upsert(
-                array_map(fn ($p) => [
-                    'network_switch_id' => $switch->id,
-                    'porta' => $p,
-                    'tipo_porta_switch_id' => $tipoId,
-                    'user_id' => auth()->id(),
-                    'created_at' => $agora,
-                    'updated_at' => $agora,
-                ], $portas),
-                ['network_switch_id', 'porta'],
-                ['tipo_porta_switch_id', 'user_id', 'updated_at']
-            );
+            foreach ($portas as $p) {
+                PortaSwitch::updateOrCreate(
+                    ['network_switch_id' => $switch->id, 'porta' => $p],
+                    ['tipo_porta_switch_id' => $tipoId, 'user_id' => auth()->id()]
+                );
+            }
         });
 
         return response()->json(['success' => true, 'portas' => count($portas)]);
@@ -188,7 +182,7 @@ class NetworkSwitchController extends Controller
 
         // Tipos em portas que deixaram de existir (modelo com menos portas) são removidos
         $total = (int) ($switch->fresh('modeloSwitch')->modeloSwitch?->qtde_portas ?: 24);
-        $removidos = $switch->portasSwitch()->where('porta', '>', $total)->delete();
+        $removidos = $switch->portasSwitch()->where('porta', '>', $total)->get()->each->delete()->count();
 
         session()->flash('alert-success', 'Switch atualizado com sucesso!'
             . ($removidos ? " Tipo removido de {$removidos} porta(s) acima da {$total}." : ''));
@@ -235,8 +229,8 @@ class NetworkSwitchController extends Controller
         $rack_id = $switch->rack_id;
 
         $conexoes = DB::transaction(function () use ($switch) {
-            $switch->portasSwitch()->delete();
-            $conexoes = $switch->conexoes()->delete();
+            $switch->portasSwitch()->get()->each->delete();
+            $conexoes = $switch->conexoes()->get()->each->delete()->count();
             $switch->delete();
 
             return $conexoes;

@@ -7,8 +7,10 @@ use Illuminate\Database\Eloquent\Model;
 /**
  * Anexo de um equipamento. O arquivo fica no disco local (storage/app), em path.
  */
-class File extends Model
+class File extends Model implements \OwenIt\Auditing\Contracts\Auditable
 {
+    use Concerns\Auditado;
+
     protected $fillable = ['original_name', 'path', 'mimetype', 'equipamento_id', 'user_id'];
 
     public function equipamento()

@@ -7,8 +7,10 @@ use Illuminate\Database\Eloquent\Model;
 /**
  * Modelo de access point, com os parâmetros de rádio usados no mapa de calor.
  */
-class TipoAp extends Model
+class TipoAp extends Model implements \OwenIt\Auditing\Contracts\Auditable
 {
+    use Concerns\Auditado;
+
     protected $table = 'tipos_ap';
 
     protected $fillable = [
@@ -64,10 +66,18 @@ class TipoAp extends Model
         return $this->belongsToMany(Rede::class, 'rede_tipo_ap')->withTimestamps()->orderBy('nome');
     }
 
+    /** Troca as redes do tipo, registrando a mudança no log */
+    public function sincronizarRedes(array $ids): void
+    {
+        $antes = $this->redes()->pluck('nome')->all();
+        $this->redes()->sync($ids);
+        \App\Support\Auditoria::registrar($this, ['redes' => implode(', ', $antes)], ['redes' => implode(', ', $this->redes()->pluck('nome')->all())]);
+    }
+
     /** Equipamentos das redes deste tipo, que podem ser cadastrados como AP */
     public function equipamentos()
     {
-        return Equipamento::whereIn('rede_id', \DB::table('rede_tipo_ap')->where('tipo_ap_id', $this->id)->select('rede_id'));
+        return Equipamento::ativos()->whereIn('rede_id', \DB::table('rede_tipo_ap')->where('tipo_ap_id', $this->id)->select('rede_id'));
     }
 
     /** Parâmetros de rádio para o JavaScript do mapa de calor */
@@ -79,5 +89,10 @@ class TipoAp extends Model
             '2g' => ['potencia' => $this->potencia_2g, 'ganho' => $this->ganho_2g, 'traseira' => $this->atenuacao_traseira_2g, 'sensibilidade' => $this->sensibilidade_2g],
             '5g' => ['potencia' => $this->potencia_5g, 'ganho' => $this->ganho_5g, 'traseira' => $this->atenuacao_traseira_5g, 'sensibilidade' => $this->sensibilidade_5g],
         ];
+    }
+
+    public function rotuloAuditoria(): string
+    {
+        return trim(($this->fabricante ? $this->fabricante . ' ' : '') . $this->nome);
     }
 }

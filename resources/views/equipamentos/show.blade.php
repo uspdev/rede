@@ -8,7 +8,13 @@
             <div class="d-flex gap-2">
                 <a href="{{ route('equipamentos.index') }}" class="btn btn-light btn-sm"><i class="fas fa-arrow-left"></i> Equipamentos</a>
                 @can('update', $equipamento)
-                    <a href="{{ route('equipamentos.edit', $equipamento) }}" class="btn btn-warning btn-sm"><i class="fas fa-pen"></i> Editar</a>
+                    <a href="{{ route('equipamentos.edit', $equipamento) }}" class="btn btn-warning btn-sm"><i class="fas fa-pen"></i> {{ $equipamento->ativo ? 'Editar' : 'Editar / ativar' }}</a>
+                    @if($equipamento->ativo && auth()->user()->can('desativar', $equipamento))
+                        <form action="{{ route('equipamentos.desativar', $equipamento) }}" method="POST">
+                            @csrf @method('PUT')
+                            <button class="btn btn-secondary btn-sm" data-confirm="Desativar {{ $equipamento->macaddress }}? Ele perde o IP {{ $equipamento->ip }} e sai da rede e do DHCP." onclick="return confirm(this.dataset.confirm)"><i class="fas fa-power-off"></i> Desativar</button>
+                        </form>
+                    @endif
                 @endcan
                 @can('delete', $equipamento)
                     <form action="{{ route('equipamentos.destroy', $equipamento) }}" method="POST">
@@ -21,6 +27,8 @@
     </div>
     <div class="card-body">
         <dl class="row mb-0">
+            <dt class="col-sm-2">Situação</dt>
+            <dd class="col-sm-10">{!! $equipamento->ativo ? '<span class="badge bg-success">ativo</span>' : '<span class="badge bg-secondary">desativado</span> <small class="text-muted">sem IP, sem rede e fora do DHCP</small>' !!}</dd>
             <dt class="col-sm-2">Patrimônio</dt><dd class="col-sm-10">{{ $equipamento->patrimonio ?: '—' }}</dd>
             <dt class="col-sm-2">Local</dt><dd class="col-sm-10">{{ $equipamento->local ?: '—' }}</dd>
             <dt class="col-sm-2">Rede</dt>
@@ -32,9 +40,6 @@
                 @endif
             </dd>
             <dt class="col-sm-2">IP</dt><dd class="col-sm-10">{!! $equipamento->ip ? '<strong>' . e($equipamento->ip) . '</strong>' : '<span class="badge badge-warning">sem IP</span>' !!}</dd>
-            <dt class="col-sm-2">Vencimento</dt>
-            <dd class="col-sm-10 {{ $equipamento->vencido ? 'text-danger fw-semibold' : '' }}">{{ $equipamento->vencimento?->format('d/m/Y') }}{{ $equipamento->vencido ? ' (vencido)' : '' }}</dd>
-            <dt class="col-sm-2">Responsável</dt><dd class="col-sm-10">{{ $equipamento->user?->name ?? '—' }}</dd>
             <dt class="col-sm-2">Descrição</dt><dd class="col-sm-10">{!! nl2br(e($equipamento->descricao)) ?: '—' !!}</dd>
         </dl>
     </div>

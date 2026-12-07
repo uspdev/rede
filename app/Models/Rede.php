@@ -3,14 +3,14 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
-use OwenIt\Auditing\Contracts\Auditable;
 
 /**
  * Rede IPv4 (subnet) onde os equipamentos recebem IP fixo pelo DHCP.
  */
-class Rede extends Model implements Auditable
+class Rede extends Model implements \OwenIt\Auditing\Contracts\Auditable
 {
-    use \OwenIt\Auditing\Auditable;
+    use Concerns\Auditado;
+
 
     protected $fillable = [
         'nome', 'iprede', 'cidr', 'gateway', 'vlan',
@@ -28,6 +28,12 @@ class Rede extends Model implements Auditable
     public function equipamentos()
     {
         return $this->hasMany(Equipamento::class);
+    }
+
+    /** Usuários (não admin) que administram os equipamentos desta rede */
+    public function administradores()
+    {
+        return $this->belongsToMany(User::class, 'rede_user')->withTimestamps()->orderBy('name');
     }
 
     public function user()

@@ -43,4 +43,18 @@ class User extends Authenticatable
     protected $casts = [
         'email_verified_at' => 'datetime',
     ];
+
+    /** Redes cujos equipamentos este usuário administra (sem ser admin do sistema) */
+    public function redesAdministradas()
+    {
+        return $this->belongsToMany(Rede::class, 'rede_user')->withTimestamps()->orderBy('nome');
+    }
+
+    /** Ids das redes em que o usuário pode mexer nos equipamentos (memorizado por requisição) */
+    public function idsRedesAdministradas(): array
+    {
+        return $this->idsRedesCache ??= $this->redesAdministradas()->pluck('redes.id')->all();
+    }
+
+    private ?array $idsRedesCache = null;
 }

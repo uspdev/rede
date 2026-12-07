@@ -35,7 +35,7 @@ class DhcpConfig
                 ->when(!$semExtras, fn ($q) => $q->where(fn ($q) => $nome === 'default'
                     ? $q->where('shared_network', 'default')->orWhereNull('shared_network')->orWhere('shared_network', '')
                     : $q->where('shared_network', $nome)))
-                ->with(['equipamentos' => fn ($q) => $q->whereNotNull('ip')->orderBy('id')])
+                ->with(['equipamentos' => fn ($q) => $q->ativos()->whereNotNull('ip')->orderBy('id')])
                 ->orderBy('id')
                 ->get();
             if ($redes->isNotEmpty()) {

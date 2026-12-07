@@ -160,6 +160,8 @@
         </div>
     </div>
 </div>
+
+@include('partials.auditoria', ['model' => $switch, 'filhos' => [[\App\Models\PortaSwitch::class, 'network_switch_id'], [\App\Models\Conexao::class, 'network_switch_id']]])
 @endsection
 
 @section('javascripts_bottom')

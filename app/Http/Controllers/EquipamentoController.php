@@ -5,7 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\EquipamentoRequest;
 use App\Models\Equipamento;
 use App\Models\Rede;
-use App\Models\User;
+use App\Support\NetworkOps;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -18,7 +18,12 @@ class EquipamentoController extends Controller
      */
     private function busca(Request $request)
     {
-        $query = Equipamento::query()->with('rede', 'user');
+        $query = Equipamento::query()->with('rede');
+
+        // administrador de rede só vê os equipamentos das redes dele
+        if (!Gate::allows('admin')) {
+            $query->whereIn('rede_id', auth()->user()->idsRedesAdministradas());
+        }
 
         if (filled($request->search)) {
             $termo = '%' . $request->search . '%';
@@ -26,16 +31,10 @@ class EquipamentoController extends Controller
                 foreach (['macaddress', 'patrimonio', 'descricao', 'local', 'ip'] as $campo) {
                     $q->orWhere($campo, 'like', $termo);
                 }
-                // responsável pelo nome
-                $q->orWhereIn('user_id', User::where('name', 'like', $termo)->select('id'));
             });
         }
-        if ($request->boolean('naoalocados')) {
-            $query->whereNull('ip');
-        }
-        if ($request->boolean('vencidos')) {
-            $query->where('vencimento', '<=', now());
-        }
+        // por padrão só os ativos; marcando "desativados", só os desativados
+        $request->boolean('desativados') && Gate::allows('admin') ? $query->desativados() : $query->ativos();
         if (filled($request->rede_id)) {
             $query->where('rede_id', $request->rede_id);
         }
@@ -47,7 +46,7 @@ class EquipamentoController extends Controller
         Gate::authorize('viewAny', Equipamento::class);
         return view('equipamentos.index', [
             'equipamentos' => $this->busca($request)->orderByDesc('id')->paginate(20)->withQueryString(),
-            'redes' => Rede::orderBy('nome')->get(),
+            'redes' => $this->redesPermitidas(),
         ]);
     }
 
@@ -60,11 +59,11 @@ class EquipamentoController extends Controller
         return response()->streamDownload(function () use ($equipamentos) {
             $saida = fopen('php://output', 'w');
             fwrite($saida, "\xEF\xBB\xBF"); // BOM: acentos certos no Excel
-            fputcsv($saida, ['patrimonio', 'descricao', 'macaddress', 'local', 'vencimento', 'ip', 'rede', 'responsavel'], ';');
+            fputcsv($saida, ['patrimonio', 'descricao', 'macaddress', 'local', 'ativo', 'ip', 'rede'], ';');
             foreach ($equipamentos as $e) {
                 fputcsv($saida, [
                     $e->patrimonio, $e->descricao, $e->macaddress, $e->local,
-                    $e->vencimento?->format('d/m/Y'), $e->ip, $e->rede?->nome, $e->user?->name,
+                    $e->ativo ? 'sim' : 'não', $e->ip, $e->rede?->nome,
                 ], ';');
             }
             fclose($saida);
@@ -76,7 +75,7 @@ class EquipamentoController extends Controller
         Gate::authorize('create', Equipamento::class);
         return view('equipamentos.form', [
             'equipamento' => new Equipamento,
-            'redes' => Rede::orderBy('nome')->get(),
+            'redes' => $this->redesPermitidas(),
         ]);
     }
 
@@ -86,26 +85,27 @@ class EquipamentoController extends Controller
         $dados = $request->validated();
 
         $equipamento = new Equipamento($dados);
-        $equipamento->vencimento = $dados['vencimento'] ?? now()->addYears(10);
-        $equipamento->user_id = auth()->id();
-        $aviso = $equipamento->alocar($dados['rede_id'], $dados['ip'] ?? null);
+        $aviso = $this->alocarSeAtivo($equipamento, $dados);
+        if ($aviso && !Gate::allows('desativar', $equipamento)) {
+            return back()->withErrors(['ip' => $aviso])->withInput();
+        }
         $equipamento->save();
 
-        $this->flashAlocacao($aviso, 'Equipamento cadastrado com sucesso!');
-        return redirect()->route('equipamentos.show', $equipamento);
+        $this->flashAlocacao($aviso, $equipamento->ativo ? 'Equipamento cadastrado com sucesso!' : 'Equipamento cadastrado como desativado.');
+        return $this->voltar($equipamento);
     }
 
     public function show(Equipamento $equipamento)
     {
         Gate::authorize('view', $equipamento);
-        $equipamento->load('rede', 'user', 'files', 'audits.user');
+        $equipamento->load('rede', 'files', 'ap');
         return view('equipamentos.show', compact('equipamento'));
     }
 
     public function edit(Equipamento $equipamento)
     {
         Gate::authorize('update', $equipamento);
-        $redes = Rede::orderBy('nome')->get();
+        $redes = $this->redesPermitidas();
         return view('equipamentos.form', compact('equipamento', 'redes'));
     }
 
@@ -115,12 +115,15 @@ class EquipamentoController extends Controller
         $dados = $request->validated();
 
         $equipamento->fill($dados);
-        $equipamento->vencimento = $dados['vencimento'] ?? now()->addYears(10);
-        $aviso = $equipamento->alocar($dados['rede_id'], $dados['ip'] ?? null);
+        $aviso = $this->alocarSeAtivo($equipamento, $dados);
+        if ($aviso && !Gate::allows('desativar', $equipamento)) {
+            // sem IP o equipamento ficaria desativado e fora da rede: para o administrador de rede, nada é salvo
+            return back()->withErrors(['ip' => $aviso])->withInput();
+        }
         $equipamento->save();
 
-        $this->flashAlocacao($aviso, 'Equipamento atualizado com sucesso!');
-        return redirect()->route('equipamentos.show', $equipamento);
+        $this->flashAlocacao($aviso, $equipamento->ativo ? 'Equipamento atualizado com sucesso!' : 'Equipamento salvo como desativado (sem IP e sem rede).');
+        return $this->voltar($equipamento);
     }
 
     public function destroy(Equipamento $equipamento)
@@ -131,10 +134,114 @@ class EquipamentoController extends Controller
                 Storage::delete($file->path);
                 $file->delete();
             }
+            // o AP iria junto pela chave estrangeira; apagando antes ele também fica no log
+            $equipamento->ap?->delete();
             $equipamento->delete();
         });
         session()->flash('alert-success', "Equipamento {$equipamento->macaddress} excluído.");
         return redirect()->route('equipamentos.index');
+    }
+
+    /**
+     * Próximo IP livre de uma rede e um resumo dela (usado pelo formulário ao escolher a rede).
+     * Administrador de rede só consulta as redes dele.
+     */
+    public function proximoIp(Request $request)
+    {
+        Gate::authorize('create', Equipamento::class);
+        $rede = Rede::findOrFail($request->integer('rede_id'));
+        abort_unless(Gate::allows('admin') || in_array($rede->id, auth()->user()->idsRedesAdministradas(), true), 403);
+
+        $ocupados = $rede->equipamentos()->whereNotNull('ip')->pluck('ip')->all();
+        $ip = NetworkOps::nextIpAvailable($ocupados, $rede->iprede, (int) $rede->cidr, $rede->gateway);
+
+        return response()->json([
+            'ip' => $ip ?: null,
+            'livres' => max(0, NetworkOps::numberAvailableIPs($rede)),
+            'faixa' => "{$rede->iprede}/{$rede->cidr}",
+            'primeiro' => NetworkOps::findFirstIP($rede->iprede, (int) $rede->cidr) ?: null,
+            'ultimo' => NetworkOps::findLastIP($rede->iprede, (int) $rede->cidr) ?: null,
+            'gateway' => $rede->gateway,
+            'vlan' => $rede->vlan,
+            'dhcp' => (bool) $rede->active_dhcp,
+        ]);
+    }
+
+    /**
+     * O IP digitado serve na rede? Mesmas regras do NetworkOps::aloca ao salvar:
+     * formato IPv4, dentro da faixa, não é o gateway e não está com outro equipamento da rede.
+     * "ignorar" é o id do equipamento em edição (o IP dele mesmo conta como livre).
+     */
+    public function verificarIp(Request $request)
+    {
+        Gate::authorize('create', Equipamento::class);
+        $rede = Rede::findOrFail($request->integer('rede_id'));
+        abort_unless(Gate::allows('admin') || in_array($rede->id, auth()->user()->idsRedesAdministradas(), true), 403);
+
+        $ip = trim((string) $request->query('ip'));
+        $resposta = fn (bool $livre, string $motivo, array $extra = []) => response()->json(['livre' => $livre, 'motivo' => $motivo] + $extra);
+
+        if ($ip === '') {
+            return $resposta(true, 'Em branco: o próximo IP livre da rede é usado ao salvar.');
+        }
+        if (!filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
+            return $resposta(false, 'Não é um IPv4 válido.');
+        }
+        if (!NetworkOps::pertenceRede($ip, $rede->iprede, $rede->cidr)) {
+            return $resposta(false, "Fora da faixa da rede ({$rede->iprede}/{$rede->cidr}).");
+        }
+        if ($ip === $rede->gateway) {
+            return $resposta(false, 'É o gateway da rede.');
+        }
+        $ocupante = $rede->equipamentos()->where('ip', $ip)
+            ->when($request->filled('ignorar'), fn ($q) => $q->where('id', '!=', $request->integer('ignorar')))
+            ->first();
+        if ($ocupante) {
+            return $resposta(false, "Já está em uso por {$ocupante->rotulo}.", [
+                'ocupante' => ['rotulo' => $ocupante->rotulo, 'url' => route('equipamentos.show', $ocupante)],
+            ]);
+        }
+
+        return $resposta(true, 'IP livre nesta rede.');
+    }
+
+    /** Volta para o equipamento ou, se o usuário perdeu o acesso (desativado = sem rede), para a lista */
+    private function voltar(Equipamento $equipamento)
+    {
+        return Gate::allows('view', $equipamento)
+            ? redirect()->route('equipamentos.show', $equipamento)
+            : redirect()->route('equipamentos.index');
+    }
+
+    /** Redes que o usuário pode escolher: todas para o admin, só as dele para o administrador de rede */
+    private function redesPermitidas()
+    {
+        return Gate::allows('admin')
+            ? Rede::orderBy('nome')->get()
+            : auth()->user()->redesAdministradas()->get();
+    }
+
+    /** Desativa: perde IP e rede, sai do DHCP */
+    public function desativar(Equipamento $equipamento)
+    {
+        Gate::authorize('desativar', $equipamento);
+        $equipamento->ativo = false;
+        $equipamento->save();
+        session()->flash('alert-success', "Equipamento {$equipamento->macaddress} desativado: ficou sem IP e sem rede.");
+        return $this->voltar($equipamento);
+    }
+
+    /** Ativo pede rede/IP; se a alocação falhar o equipamento fica desativado (sem IP) */
+    private function alocarSeAtivo(Equipamento $equipamento, array $dados): ?string
+    {
+        if (!$equipamento->ativo) {
+            return null;
+        }
+        $aviso = $equipamento->alocar($dados['rede_id'], $dados['ip'] ?? null);
+        if (!$aviso) {
+            return null;
+        }
+        return Gate::allows('desativar', $equipamento) ? $aviso . ' O equipamento ficou desativado.' : $aviso . ' Nada foi salvo.';
     }
 
     private function flashAlocacao(?string $aviso, string $sucesso): void

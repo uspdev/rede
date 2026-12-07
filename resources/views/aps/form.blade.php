@@ -133,6 +133,10 @@
         </form>
     </div>
 </div>
+
+@if($ap->exists)
+    @include('partials.auditoria', ['model' => $ap])
+@endif
 @endsection
 
 @section('javascripts_bottom')

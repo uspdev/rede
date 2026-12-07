@@ -5,8 +5,10 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Storage;
 
-class Planta extends Model
+class Planta extends Model implements \OwenIt\Auditing\Contracts\Auditable
 {
+    use Concerns\Auditado;
+
     protected $casts = [
         'recorte' => 'array',
         'calibracao' => 'array',
@@ -180,5 +182,10 @@ class Planta extends Model
                 -$r['y'] / $r['h'] * 100
             ),
         ];
+    }
+
+    public function rotuloAuditoria(): string
+    {
+        return $this->name . ($this->predio ? ' (' . $this->predio->nome . ')' : '');
     }
 }

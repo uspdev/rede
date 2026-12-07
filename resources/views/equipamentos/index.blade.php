@@ -4,7 +4,7 @@
 <div class="card">
     <div class="card-header bg-usp">
         <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
-            <h1 class="h4 mb-0 text-dark"><i class="fas fa-desktop"></i> Equipamentos</h1>
+            <h1 class="h4 mb-0 text-dark"><i class="fas fa-desktop"></i> Equipamentos {{ request()->boolean('desativados') ? 'desativados' : 'ativos' }}</h1>
             <div class="d-flex gap-2">
                 <a href="{{ route('equipamentos.exportar', request()->query()) }}" class="btn btn-outline-dark"><i class="fas fa-file-csv"></i> Exportar (CSV)</a>
                 <a href="{{ route('equipamentos.create') }}" class="btn btn-success"><i class="fas fa-plus"></i> Novo equipamento</a>
@@ -15,7 +15,7 @@
         <form method="GET" action="{{ route('equipamentos.index') }}" class="mb-3">
             <div class="row g-2 align-items-center">
                 <div class="col-md-5">
-                    <input type="text" class="form-control" name="search" value="{{ request('search') }}" placeholder="MAC, patrimônio, IP, local, descrição ou responsável">
+                    <input type="text" class="form-control" name="search" value="{{ request('search') }}" placeholder="MAC, patrimônio, IP, local ou descrição">
                 </div>
                 <div class="col-md-3">
                     <select name="rede_id" class="form-select">
@@ -26,12 +26,13 @@
                     </select>
                 </div>
                 <div class="col-md-auto">
-                    <label class="mb-0 me-2"><input type="checkbox" class="form-check-input solto" name="vencidos" value="1" @checked(request()->boolean('vencidos'))> Vencidos</label>
-                    <label class="mb-0"><input type="checkbox" class="form-check-input solto" name="naoalocados" value="1" @checked(request()->boolean('naoalocados'))> Sem IP</label>
+                    @can('admin')
+                        <label class="mb-0"><input type="checkbox" class="form-check-input solto" name="desativados" value="1" @checked(request()->boolean('desativados'))> Desativados</label>
+                    @endcan
                 </div>
                 <div class="col-md-auto">
                     <button type="submit" class="btn btn-primary"><i class="fas fa-search"></i> Buscar</button>
-                    @if(request()->hasAny(['search', 'rede_id', 'vencidos', 'naoalocados']))
+                    @if(request()->hasAny(['search', 'rede_id', 'desativados']))
                         <a href="{{ route('equipamentos.index') }}" class="btn btn-link">limpar</a>
                     @endif
                 </div>
@@ -51,8 +52,6 @@
                             <th>Patrimônio</th>
                             <th>IP</th>
                             <th>Rede</th>
-                            <th>Vencimento</th>
-                            <th>Responsável</th>
                             <th>Local / descrição</th>
                             <th style="width: 110px;">Ações</th>
                         </tr>
@@ -62,7 +61,7 @@
                             <tr>
                                 <td><a href="{{ route('equipamentos.show', $equipamento) }}"><code>{{ $equipamento->macaddress }}</code></a></td>
                                 <td>{{ $equipamento->patrimonio }}</td>
-                                <td>{!! $equipamento->ip ? e($equipamento->ip) : '<span class="badge badge-warning">sem IP</span>' !!}</td>
+                                <td>{!! $equipamento->ip ? e($equipamento->ip) : '<span class="badge bg-secondary">desativado</span>' !!}</td>
                                 <td>
                                     @if($equipamento->rede)
                                         @can('admin')
@@ -73,8 +72,6 @@
                                         <br><small class="text-muted">{{ $equipamento->rede->iprede }}/{{ $equipamento->rede->cidr }}</small>
                                     @endif
                                 </td>
-                                <td class="{{ $equipamento->vencido ? 'text-danger fw-semibold' : '' }}">{{ $equipamento->vencimento?->format('d/m/Y') }}</td>
-                                <td>{{ $equipamento->user?->name }}</td>
                                 <td class="small">
                                     @if($equipamento->local)<strong>{{ $equipamento->local }}</strong><br>@endif
                                     {{ \Illuminate\Support\Str::limit($equipamento->descricao, 120) }}

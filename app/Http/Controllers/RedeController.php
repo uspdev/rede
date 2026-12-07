@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use App\Http\Requests\RedeRequest;
 use App\Models\Config;
 use App\Models\Rede;
+use App\Models\User;
+use App\Support\Auditoria;
 use App\Support\NetworkOps;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -37,13 +39,56 @@ class RedeController extends Controller
         return redirect()->route('redes.show', $rede);
     }
 
+    /**
+     * Dá a um usuário a administração dos equipamentos da rede.
+     * Aceita o número USP (cria o usuário pelo replicado se ele nunca entrou no sistema)
+     * ou "Nome (número USP)", como vem da lista de sugestões.
+     */
+    public function adicionarAdministrador(Request $request, Rede $rede)
+    {
+        Gate::authorize('admin');
+        $dados = $request->validate(['pessoa' => 'required|string|max:255'], ['pessoa.required' => 'Informe o número USP ou o nome.']);
+
+        $texto = trim($dados['pessoa']);
+        $codpes = preg_match('/^\d+$/', $texto) ? $texto : (preg_match('/\((\d+)\)\s*$/', $texto, $m) ? $m[1] : null);
+
+        $usuario = $codpes
+            ? User::findOrCreateFromReplicado($codpes)
+            : (User::where('name', $texto)->count() === 1 ? User::where('name', $texto)->first() : 'Escolha a pessoa na lista ou informe o número USP.');
+
+        if (!$usuario instanceof User) {
+            return back()->withErrors(['pessoa' => $usuario])->withInput();
+        }
+
+        $this->trocarAdministradores($rede, fn () => $rede->administradores()->syncWithoutDetaching([$usuario->id]));
+        session()->flash('alert-success', "{$usuario->name} agora administra os equipamentos da rede {$rede->nome}.");
+        return redirect()->route('redes.show', $rede);
+    }
+
+    public function removerAdministrador(Rede $rede, User $user)
+    {
+        Gate::authorize('admin');
+        $this->trocarAdministradores($rede, fn () => $rede->administradores()->detach($user->id));
+        session()->flash('alert-success', "{$user->name} não administra mais os equipamentos da rede {$rede->nome}.");
+        return redirect()->route('redes.show', $rede);
+    }
+
+    /** Aplica a mudança na lista de administradores e registra no log */
+    private function trocarAdministradores(Rede $rede, callable $mudanca): void
+    {
+        $nomes = fn () => $rede->administradores()->pluck('name')->implode(', ');
+        $antes = $nomes();
+        $mudanca();
+        Auditoria::registrar($rede, ['administradores' => $antes], ['administradores' => $nomes()]);
+    }
+
     public function show(Rede $rede)
     {
         Gate::authorize('admin');
-        $rede->load('audits.user');
-        $equipamentos = $rede->equipamentos()->with('user')->get()->sortBy(fn ($e) => ip2long((string) $e->ip));
+        $equipamentos = $rede->equipamentos()->get()->sortBy(fn ($e) => ip2long((string) $e->ip));
         return view('redes.show', [
-            'rede' => $rede,
+            'rede' => $rede->load('administradores'),
+            'usuarios' => User::orderBy('name')->get(['id', 'name', 'codpes']),
             'equipamentos' => $equipamentos,
             'disponiveis' => NetworkOps::numberAvailableIPs($rede),
         ]);

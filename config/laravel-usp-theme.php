@@ -9,8 +9,12 @@ $menu = [
     ],
     [
         'text' => '<i class="fas fa-desktop"></i> Equipamentos',
-        'url' => config('app.url') . '/equipamentos',
-        'can' => 'admin',
+        'can' => 'equipamentos',
+        'submenu' => [
+            ['text' => 'Ativos', 'url' => config('app.url') . '/equipamentos', 'can' => 'equipamentos'],
+            ['text' => 'Desativados', 'url' => config('app.url') . '/equipamentos?desativados=1', 'can' => 'admin'],
+            ['text' => 'Cadastrar', 'url' => config('app.url') . '/equipamentos/create', 'can' => 'equipamentos'],
+        ],
     ],
     [
         'text' => '<i class="fas fa-sitemap"></i> Redes',
@@ -49,6 +53,11 @@ $menu = [
             [
                 'text' => '<i class="fas fa-wifi"></i> Tipos de AP',
                 'url' => config('app.url') . '/tipos-ap',
+                'can' => 'admin',
+            ],
+            [
+                'text' => '<i class="fas fa-history"></i> Log',
+                'url' => config('app.url') . '/log',
                 'can' => 'admin',
             ],
         ],

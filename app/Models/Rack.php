@@ -4,8 +4,10 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 
-class Rack extends Model
+class Rack extends Model implements \OwenIt\Auditing\Contracts\Auditable
 {
+    use Concerns\Auditado;
+
     protected $fillable = ['nome', 'predio_id', 'telecom_room_id', 'user_id'];
 
     protected static function booted(): void
@@ -73,5 +75,10 @@ class Rack extends Model
         usort($itens, fn($a, $b) => $a['ordem'] <=> $b['ordem']);
 
         return $itens;
+    }
+
+    public function rotuloAuditoria(): string
+    {
+        return 'Rack ' . $this->nome . ($this->predio ? ' (' . $this->predio->nome . ')' : '');
     }
 }

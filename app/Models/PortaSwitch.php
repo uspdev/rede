@@ -7,8 +7,10 @@ use Illuminate\Database\Eloquent\Model;
 /**
  * Tipo atribuído a uma porta física de um switch.
  */
-class PortaSwitch extends Model
+class PortaSwitch extends Model implements \OwenIt\Auditing\Contracts\Auditable
 {
+    use Concerns\Auditado;
+
     protected $table = 'portas_switch';
 
     protected $fillable = [
@@ -35,5 +37,10 @@ class PortaSwitch extends Model
     public function user()
     {
         return $this->belongsTo(User::class);
+    }
+
+    public function rotuloAuditoria(): string
+    {
+        return 'Switch ' . ($this->networkSwitch?->hostname ?? '?') . ", porta {$this->porta}";
     }
 }

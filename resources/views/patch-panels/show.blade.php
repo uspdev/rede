@@ -123,6 +123,8 @@
         </div>
     </div>
 </div>
+
+@include('partials.auditoria', ['model' => $patchPanel, 'filhos' => [[\App\Models\PatchPanelSala::class, 'patch_panel_id'], [\App\Models\Conexao::class, 'patch_panel_id']]])
 @endsection
 
 @section('javascripts_bottom')

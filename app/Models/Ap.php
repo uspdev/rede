@@ -8,8 +8,10 @@ use Illuminate\Database\Eloquent\Model;
  * Access point do prédio. O AP é um equipamento (MAC/IP) de uma das redes do seu tipo;
  * aqui ficam o prédio, a posição na planta, a instalação e o rádio.
  */
-class Ap extends Model
+class Ap extends Model implements \OwenIt\Auditing\Contracts\Auditable
 {
+    use Concerns\Auditado;
+
     protected $table = 'aps';
 
     public const MONTAGENS = ['teto' => 'Teto (irradiando para baixo)', 'parede' => 'Parede (vertical)'];
@@ -81,5 +83,10 @@ class Ap extends Model
             'largura_5g' => $this->largura_5g,
             'ajuste' => $this->ajuste_potencia,
         ];
+    }
+
+    public function rotuloAuditoria(): string
+    {
+        return 'AP ' . $this->nome;
     }
 }
