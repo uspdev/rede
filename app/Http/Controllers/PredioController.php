@@ -61,7 +61,7 @@ class PredioController extends Controller
         Gate::authorize('admin');
         return view('predios.salas', [
             'predio' => $predio,
-            'salas' => $predio->salas()->orderBy('nome')->get(),
+            'salas' => $predio->salas()->with('planta:id,name')->withCount('patchPanels')->orderBy('nome')->get(),
         ]);
     }
 

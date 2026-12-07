@@ -39,6 +39,8 @@
                                 <tr>
                                     <th>Nome</th>
                                     <th>Descrição</th>
+                                    <th>Planta</th>
+                                    <th class="text-center" title="Portas de patch panel ligadas à sala">Pontos</th>
                                     <th width="200px">Ações</th>
                                 </tr>
                             </thead>
@@ -47,6 +49,16 @@
                                 <tr class="sala-linha" data-busca="{{ Str::lower($sala->nome . ' ' . $sala->descricao) }}">
                                     <td>{{ $sala->nome }}</td>
                                     <td class="text-muted">{{ $sala->descricao }}</td>
+                                    <td>
+                                        @if($sala->planta)
+                                            <a href="{{ route('salas.markers', ['planta' => $sala->planta]) }}" class="badge bg-success text-decoration-none"><i class="fas fa-map-marker-alt"></i> {{ $sala->planta->name }}</a>
+                                        @else
+                                            <span class="badge bg-light text-muted border">Não marcada</span>
+                                        @endif
+                                    </td>
+                                    <td class="text-center">
+                                        <span class="badge {{ $sala->patch_panels_count ? 'bg-primary' : 'bg-light text-muted border' }}">{{ $sala->patch_panels_count }}</span>
+                                    </td>
                                     <td>
                                         <a href="{{ route('salas.show', ['sala' => $sala]) }}" class="btn btn-info btn-sm">Ver</a>
                                         <a href="{{ route('salas.edit', ['sala' => $sala]) }}" class="btn btn-warning btn-sm">Editar</a>
