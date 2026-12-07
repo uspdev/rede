@@ -26,7 +26,7 @@
             <div class="mb-3">
                 <label class="form-label" for="dhcp_global">Parâmetros globais do dhcpd.conf</label>
                 <textarea class="form-control text-monospace" id="dhcp_global" name="dhcp_global" rows="6">{{ old('dhcp_global', $dhcpGlobal) }}</textarea>
-                <small class="text-muted">As linhas <code>option nome valor;</code> também vão para o <code>option-data</code> global do Kea.</small>
+                <small class="text-muted">Usado só no dhcpd.conf.</small>
             </div>
             <div class="mb-3">
                 <label class="form-label" for="shared_network">shared-networks (além da default)</label>
@@ -38,9 +38,9 @@
                 <textarea class="form-control text-monospace" id="kea_global" name="kea_global" rows="10" placeholder='{ "client-classes": [ ... ] }'>{{ old('kea_global', $keaGlobal) }}</textarea>
                 @error('kea_global')<div class="text-danger small">{{ $message }}</div>@enderror
                 <small class="text-muted">
-                    Objeto JSON com chaves do <code>Dhcp4</code> do Kea (ex.: <code>client-classes</code>, <code>option-def</code>).
-                    Cada chave substitui a gerada; em <code>option-data</code> as opções são somadas (mesmo nome: vale a daqui).
-                    Já são convertidos do dhcpd.conf: as linhas <code>option</code>, <code>default-lease-time</code>, <code>max-lease-time</code> e <code>authoritative</code>.
+                    Usado só no Kea, independente do dhcpd.conf. Objeto JSON com chaves do <code>Dhcp4</code>
+                    (ex.: <code>valid-lifetime</code>, <code>authoritative</code>, <code>option-data</code>, <code>client-classes</code>).
+                    Cada chave substitui a gerada pelo sistema (interfaces, lease-database, control-socket, loggers).
                 </small>
             </div>
             <button type="submit" class="btn btn-primary">Salvar</button>

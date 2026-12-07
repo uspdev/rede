@@ -7,9 +7,9 @@ use Illuminate\Database\Eloquent\Model;
 
 /**
  * Configurações chave/valor do DHCP:
- *  - dhcp_global: parâmetros globais do dhcpd.conf (as linhas "option x y;" também vão para o Kea);
+ *  - dhcp_global: parâmetros globais do dhcpd.conf (só do dhcpd);
  *  - shared_network: shared-networks além da default, separadas por vírgula;
- *  - kea_global: JSON com chaves extras do "Dhcp4" do Kea (ex.: client-classes, option-def).
+ *  - kea_global: JSON com as chaves globais do "Dhcp4" do Kea (só do Kea).
  */
 class Config extends Model implements \OwenIt\Auditing\Contracts\Auditable
 {

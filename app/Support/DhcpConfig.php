@@ -12,6 +12,9 @@ use Illuminate\Support\Collection;
  * Gera a configuração do servidor DHCP (ISC dhcpd.conf ou Kea JSON) a partir das redes
  * com active_dhcp e dos equipamentos alocados nelas (IP fixo por MAC address).
  *
+ * As duas são independentes: o dhcpd usa dhcp_global e dhcpd_subnet_options; o Kea usa
+ * kea_global e kea_subnet_options (JSON). Os dados das redes (gateway, DNS, reservas...) valem para as duas.
+ *
  * As redes são agrupadas por shared-network (Config shared_network + "default").
  */
 class DhcpConfig
@@ -91,7 +94,6 @@ class DhcpConfig
 
     public static function kea(): array
     {
-        $global = Config::valor('dhcp_global') ?? '';
         $dhcp4 = [
             'interfaces-config' => ['interfaces' => ['*']],
             'lease-database' => ['type' => 'memfile', 'name' => '/var/lib/kea/kea-leases4.csv'],
@@ -102,8 +104,6 @@ class DhcpConfig
                 'output_options' => [['output' => '/var/log/kea/kea-dhcp4.log']],
             ]],
         ];
-        $dhcp4 += self::parametrosGlobaisKea($global);
-        $dhcp4['option-data'] = self::opcoesGlobaisKea($global);
 
         foreach (self::redesPorSharedNetwork() as $nome => $redes) {
             $dhcp4['shared-networks'][] = [
@@ -128,7 +128,7 @@ class DhcpConfig
         ];
         foreach (['netbios' => 'netbios-name-servers', 'ntp' => 'ntp-servers', 'dns' => 'domain-name-servers', 'ad_domain' => 'domain-name'] as $campo => $opcao) {
             if (!empty($rede->$campo)) {
-                $opcoes[] = ['name' => $opcao, 'data' => self::valorOpcaoKea($rede->$campo)];
+                $opcoes[] = ['name' => $opcao, 'data' => trim($rede->$campo)];
             }
         }
 
@@ -143,44 +143,6 @@ class DhcpConfig
                 ->values()->all(),
         ];
         return self::mesclarKea($subnet, self::jsonObjeto($rede->kea_subnet_options) ?? []);
-    }
-
-    /** As linhas "option nome valor;" do dhcp_global viram option-data do Kea */
-    private static function opcoesGlobaisKea(string $global): array
-    {
-        $opcoes = [];
-        foreach (explode("\n", $global) as $linha) {
-            // "option x code N = tipo;" é definição de opção (no Kea vai em option-def), não valor
-            if (preg_match('/^\s*option\s+([a-z0-9\-]+)\s+(.+?);\s*$/i', $linha, $m) && !preg_match('/^code\s+\d+\s*=/i', $m[2])) {
-                $opcoes[] = ['name' => $m[1], 'data' => self::valorOpcaoKea($m[2])];
-            }
-        }
-        return $opcoes;
-    }
-
-    /** default-lease-time, max-lease-time e authoritative do dhcp_global, no formato do Kea */
-    private static function parametrosGlobaisKea(string $global): array
-    {
-        $parametros = [];
-        $mapa = ['default-lease-time' => 'valid-lifetime', 'max-lease-time' => 'max-valid-lifetime', 'min-lease-time' => 'min-valid-lifetime'];
-        foreach (explode("\n", $global) as $linha) {
-            if (preg_match('/^\s*(default|max|min)-lease-time\s+(\d+)\s*;/i', $linha, $m)) {
-                $parametros[$mapa[strtolower($m[1]) . '-lease-time']] = (int) $m[2];
-            } elseif (preg_match('/^\s*(not\s+)?authoritative\s*;/i', $linha, $m)) {
-                $parametros['authoritative'] = empty($m[1]);
-            }
-        }
-        return $parametros;
-    }
-
-    /** Valor de opção no Kea: sem as aspas do dhcpd e sem espaços sobrando */
-    private static function valorOpcaoKea(string $valor): string
-    {
-        $valor = trim($valor);
-        if (strlen($valor) >= 2 && $valor[0] === '"' && str_ends_with($valor, '"')) {
-            $valor = substr($valor, 1, -1);
-        }
-        return $valor;
     }
 
     /**

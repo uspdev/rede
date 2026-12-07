@@ -33,8 +33,14 @@ class KeaConfigTest extends TestCase
 
     public function test_kea_sem_pool_por_padrao_e_com_opcoes_extras(): void
     {
-        Config::definir('dhcp_global', "default-lease-time 3600;\nmax-lease-time 7200;\nauthoritative;\noption domain-name \"exemplo.usp.br\";\noption prov_server code 66 = string;");
-        Config::definir('kea_global', '{"client-classes": [{"name": "voip", "test": "option[60].text == \'yealink\'", "only-if-required": true}]}');
+        // o dhcp_global é só do dhcpd: não pode aparecer no Kea
+        Config::definir('dhcp_global', "default-lease-time 3600;\nauthoritative;\noption domain-name \"dhcpd.usp.br\";");
+        Config::definir('kea_global', json_encode([
+            'valid-lifetime' => 86400,
+            'authoritative' => true,
+            'option-data' => [['name' => 'domain-name', 'data' => 'exemplo.usp.br']],
+            'client-classes' => [['name' => 'voip', 'test' => "option[60].text == 'yealink'", 'only-if-required' => true]],
+        ]));
 
         $fechada = Rede::create(['nome' => 'Kea Fechada ' . uniqid(), 'iprede' => '10.98.0.0', 'cidr' => 29, 'gateway' => '10.98.0.1',
             'shared_network' => 'default', 'active_dhcp' => true]);
@@ -47,11 +53,10 @@ class KeaConfigTest extends TestCase
 
         $kea = DhcpConfig::kea();
         $d = $kea['Dhcp4'];
-        $this->assertSame(3600, $d['valid-lifetime']);
-        $this->assertSame(7200, $d['max-valid-lifetime']);
+        $this->assertSame(86400, $d['valid-lifetime']);
         $this->assertTrue($d['authoritative']);
-        $this->assertContains(['name' => 'domain-name', 'data' => 'exemplo.usp.br'], $d['option-data']);
-        $this->assertNotContains('prov_server', array_column($d['option-data'], 'name'));
+        $this->assertSame([['name' => 'domain-name', 'data' => 'exemplo.usp.br']], $d['option-data']);
+        $this->assertSame('/var/lib/kea/kea-leases4.csv', $d['lease-database']['name'], 'base gerada continua');
         $this->assertSame('voip', $d['client-classes'][0]['name']);
 
         $s1 = $this->subnet($kea, '10.98.0.0/29');

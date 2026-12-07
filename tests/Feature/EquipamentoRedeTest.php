@@ -224,7 +224,7 @@ class EquipamentoRedeTest extends TestCase
         $this->assertStringNotContainsString('10.99.4.0', $conf, 'rede fora do DHCP');
 
         $kea = DhcpConfig::kea();
-        $this->assertSame([['name' => 'domain-name-servers', 'data' => '8.8.8.8']], $kea['Dhcp4']['option-data']);
+        $this->assertArrayNotHasKey('option-data', $kea['Dhcp4'], 'o dhcp_global não vai para o Kea');
         $subnets = collect($kea['Dhcp4']['shared-networks'])->flatMap(fn ($sn) => $sn['subnet4'])->keyBy('subnet');
         $this->assertSame(['hw-address' => 'aa:bb:cc:00:04:01', 'ip-address' => '10.99.0.2'],
             $subnets['10.99.0.0/29']['reservations'][0]);
@@ -246,7 +246,7 @@ class EquipamentoRedeTest extends TestCase
         $this->post('/api/dhcpd.conf', ['consumer_deploy_key' => 'errada'])->assertForbidden();
         $this->post('/api/kea', ['consumer_deploy_key' => 'errada'])->assertForbidden();
         $this->post('/api/dhcpd.conf', ['consumer_deploy_key' => 'segredo'])->assertOk()->assertSee('# build success');
-        $this->post('/api/kea', ['consumer_deploy_key' => 'segredo'])->assertOk()->assertJsonStructure(['Dhcp4' => ['option-data']]);
+        $this->post('/api/kea', ['consumer_deploy_key' => 'segredo'])->assertOk()->assertJsonStructure(['Dhcp4' => ['interfaces-config', 'lease-database']]);
     }
 
     public function test_paginas_renderizam(): void
