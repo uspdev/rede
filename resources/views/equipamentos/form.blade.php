@@ -5,6 +5,7 @@
     $editando = $equipamento->exists;
     $ativoAtual = (bool) old('ativo', $editando ? $equipamento->ativo : true);
     $redeAtual = old('rede_id', $equipamento->rede_id);
+    $tiposAtuais = collect(old('tipos', $editando ? $equipamento->tipos->pluck('id')->all() : []))->map(fn ($id) => (int) $id);
 @endphp
 <style>
     .eq-form .eq-secao { font-size: .75rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: #6c757d;
@@ -26,6 +27,7 @@
     .eq-form .select2-container .select2-selection--single .select2-selection__rendered { line-height: calc(1.5em + .75rem); }
     .eq-form .select2-container .select2-selection--single .select2-selection__arrow { height: calc(1.5em + .75rem); }
     .eq-form .is-invalid + .select2-container .select2-selection { border-color: #dc3545; }
+    .eq-form .select2-container .select2-selection--multiple { min-height: calc(1.5em + .75rem + 2px); border-color: #ced4da; }
 </style>
 
 <div class="card shadow-sm eq-form">
@@ -69,6 +71,25 @@
                                        value="{{ old('patrimonio', $equipamento->patrimonio) }}" placeholder="008.048742" autocomplete="off">
                                 @error('patrimonio')<div class="invalid-feedback">{{ $message }}</div>@enderror
                             </div>
+                        </div>
+                        <div class="col-12">
+                            <label for="tipos">Tipos</label>
+                            <select class="form-control @error('tipos') is-invalid @enderror @error('tipos.*') is-invalid @enderror" id="tipos" name="tipos[]" multiple autocomplete="off">
+                                @foreach($tiposEquipamento as $tipo)
+                                    <option value="{{ $tipo->id }}" @selected($tiposAtuais->contains($tipo->id))>{{ $tipo->nome }}</option>
+                                @endforeach
+                            </select>
+                            @error('tipos')<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
+                            @error('tipos.*')<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
+                            <small class="text-muted">
+                                Pode escolher mais de um (ex.: Impressora e Scanner).
+                                @if($tiposEquipamento->isEmpty())
+                                    Nenhum tipo cadastrado ainda.
+                                @endif
+                                @can('admin')
+                                    <a href="{{ route('tipos-equipamento.index') }}" target="_blank">Gerenciar tipos</a>
+                                @endcan
+                            </small>
                         </div>
                         <div class="col-12">
                             <label for="local">Local</label>
@@ -310,6 +331,7 @@
         jQuery(function () {
             jQuery(rede).select2({ language: 'pt-BR', width: '100%', placeholder: 'Escolha uma rede' })
                 .on('change', () => consultarRede(true));
+            jQuery('#tipos').select2({ language: 'pt-BR', width: '100%', placeholder: 'Nenhum tipo', closeOnSelect: false });
         });
     } else {
         rede.addEventListener('change', () => consultarRede(true));

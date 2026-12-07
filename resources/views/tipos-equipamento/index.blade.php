@@ -1,0 +1,57 @@
+@extends('main')
+
+@section('content')
+<div class="card">
+    <div class="card-header bg-usp">
+        <div class="d-flex justify-content-between align-items-center">
+            <h1 class="h4 mb-0 text-dark"><i class="fas fa-tags"></i> Tipos de Equipamento</h1>
+            <a href="{{ route('tipos-equipamento.create') }}" class="btn btn-success"><i class="fas fa-plus"></i> Novo Tipo</a>
+        </div>
+    </div>
+    <div class="card-body">
+        <p class="text-muted small mb-3">
+            Classificação dos equipamentos (ex.: Impressora, Câmera, Desktop). Um equipamento pode ter vários tipos.
+        </p>
+        @if($tipos->isEmpty())
+            <div class="alert alert-info">Nenhum tipo de equipamento cadastrado.</div>
+        @else
+            <div class="table-responsive">
+                <table class="table table-hover align-middle">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Nome</th>
+                            <th>Descrição</th>
+                            <th>Equipamentos</th>
+                            <th width="150px">Ações</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach($tipos as $tipo)
+                        <tr>
+                            <td>@include('tipos-equipamento.badge', ['tipo' => $tipo])</td>
+                            <td class="small">{{ $tipo->descricao ?: '—' }}</td>
+                            <td>
+                                @if($tipo->equipamentos_count)
+                                    <a href="{{ route('equipamentos.index', ['tipo_equipamento_id' => $tipo->id]) }}">{{ $tipo->equipamentos_count }}</a>
+                                @else
+                                    0
+                                @endif
+                            </td>
+                            <td>
+                                <div class="btn-group">
+                                    <a href="{{ route('tipos-equipamento.edit', $tipo) }}" class="btn btn-warning btn-sm">Editar</a>
+                                    <form action="{{ route('tipos-equipamento.destroy', $tipo) }}" method="POST">
+                                        @csrf @method('DELETE')
+                                        <button type="submit" class="btn btn-sm btn-danger" onclick="return confirm('Tem certeza que deseja excluir este tipo de equipamento?')">Excluir</button>
+                                    </form>
+                                </div>
+                            </td>
+                        </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+        @endif
+    </div>
+</div>
+@endsection

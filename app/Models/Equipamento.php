@@ -55,6 +55,23 @@ class Equipamento extends Model implements \OwenIt\Auditing\Contracts\Auditable
         return $this->belongsTo(Rede::class);
     }
 
+    /** Tipos do equipamento (ex.: Impressora, Câmera); pode ter vários */
+    public function tipos()
+    {
+        return $this->belongsToMany(TipoEquipamento::class, 'equipamento_tipo_equipamento')
+            ->withTimestamps()
+            ->orderBy('nome');
+    }
+
+    /** Grava os tipos do equipamento e registra a mudança no log */
+    public function sincronizarTipos(array $ids): void
+    {
+        $resumo = fn () => $this->tipos()->pluck('nome')->implode(', ');
+        $antes = $resumo();
+        $this->tipos()->sync(array_map('intval', $ids));
+        \App\Support\Auditoria::registrar($this, ['tipos' => $antes], ['tipos' => $resumo()]);
+    }
+
     public function files()
     {
         return $this->hasMany(File::class);

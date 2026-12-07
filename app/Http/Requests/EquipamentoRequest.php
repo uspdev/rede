@@ -39,6 +39,8 @@ class EquipamentoRequest extends FormRequest
             'descricao' => ['nullable', 'string'],
             'local' => ['nullable', 'string', 'max:255'],
             'ativo' => ['boolean'],
+            'tipos' => ['nullable', 'array'],
+            'tipos.*' => ['integer', 'distinct', Rule::exists('tipos_equipamento', 'id')],
             'rede_id' => ['nullable', 'required_if_accepted:ativo', Rule::exists('redes', 'id'),
                 // administrador de rede só coloca equipamento nas redes dele
                 Rule::when(!Gate::allows('admin'), [Rule::in(auth()->user()?->idsRedesAdministradas() ?? [])])],
@@ -59,6 +61,7 @@ class EquipamentoRequest extends FormRequest
             'macaddress.unique' => 'Este MAC address já está cadastrado.',
             'rede_id.required_if_accepted' => Gate::allows('admin') ? 'Escolha uma rede (ou desmarque "Ativo").' : 'Escolha uma rede.',
             'rede_id.exists' => 'Rede inválida.',
+            'tipos.*.exists' => 'Um dos tipos de equipamento escolhidos não existe.',
             'rede_id.in' => 'Você só pode cadastrar equipamentos nas redes que administra.',
         ];
     }

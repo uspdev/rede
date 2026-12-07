@@ -22,6 +22,7 @@ use App\Http\Controllers\EquipamentoController;
 use App\Http\Controllers\FileController;
 use App\Http\Controllers\RedeController;
 use App\Http\Controllers\DhcpController;
+use App\Http\Controllers\TipoEquipamentoController;
 
 Route::get('/',[IndexController::class,'index'])->name('home');
 
@@ -182,6 +183,14 @@ Route::put('/patch-panels/{patchPanel}/atualizar-tipo-porta/{sala}', [PatchPanel
 // Conexões (patch cords) entre portas de switch e portas de patch panel
 Route::post('/conexoes', [ConexaoController::class, 'store'])->name('conexoes.store');
 Route::delete('/conexoes/{conexao}', [ConexaoController::class, 'destroy'])->name('conexoes.destroy');
+
+// Tipos de equipamento (ex.: Impressora, Câmera)
+Route::get('/tipos-equipamento', [TipoEquipamentoController::class, 'index'])->name('tipos-equipamento.index');
+Route::get('/tipos-equipamento/create', [TipoEquipamentoController::class, 'create'])->name('tipos-equipamento.create');
+Route::post('/tipos-equipamento', [TipoEquipamentoController::class, 'store'])->name('tipos-equipamento.store');
+Route::get('/tipos-equipamento/{tipoEquipamento}/edit', [TipoEquipamentoController::class, 'edit'])->name('tipos-equipamento.edit');
+Route::put('/tipos-equipamento/{tipoEquipamento}', [TipoEquipamentoController::class, 'update'])->name('tipos-equipamento.update');
+Route::delete('/tipos-equipamento/{tipoEquipamento}', [TipoEquipamentoController::class, 'destroy'])->name('tipos-equipamento.destroy');
 
 // Equipamentos (MAC/IP para o DHCP) — vindos do copaco
 Route::get('/log', [LogController::class, 'index'])->name('log.index');

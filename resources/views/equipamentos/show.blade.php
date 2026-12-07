@@ -29,6 +29,14 @@
         <dl class="row mb-0">
             <dt class="col-sm-2">Situação</dt>
             <dd class="col-sm-10">{!! $equipamento->ativo ? '<span class="badge bg-success">ativo</span>' : '<span class="badge bg-secondary">desativado</span> <small class="text-muted">sem IP, sem rede e fora do DHCP</small>' !!}</dd>
+            <dt class="col-sm-2">Tipos</dt>
+            <dd class="col-sm-10">
+                @forelse($equipamento->tipos as $tipo)
+                    @include('tipos-equipamento.badge', ['tipo' => $tipo])
+                @empty
+                    —
+                @endforelse
+            </dd>
             <dt class="col-sm-2">Patrimônio</dt><dd class="col-sm-10">{{ $equipamento->patrimonio ?: '—' }}</dd>
             <dt class="col-sm-2">Local</dt><dd class="col-sm-10">{{ $equipamento->local ?: '—' }}</dd>
             <dt class="col-sm-2">Rede</dt>

@@ -48,7 +48,7 @@
     .wf-ap.arrastando .ponto { width: 14px; height: 14px; background: #1d4ed8; border: 2px solid #fff; box-shadow: 0 0 0 1px rgba(15,23,42,.7); }
     .wf-ap.arrastando .ponto i { display: none; }
     .wf-ap.arrastando .ponto::after { content: ""; position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px 0 0 -2px; border-radius: 50%; background: #fff; }
-    /* etiqueta à direita do ponto: canal sempre; nome só ao passar o mouse (ou selecionado) */
+    /* etiqueta à direita do ponto: número do canal (se fixo); nome só ao passar o mouse (ou selecionado) */
     .wf-ap .etiqueta { position: absolute; left: 0; top: 0; transform: scale(var(--wf-inv, 1)); transform-origin: 0 0; pointer-events: none; }
     .wf-ap .rotulo { position: absolute; left: 11px; top: 0; transform: translateY(-50%); display: inline-flex; align-items: center; gap: 3px;
                      font: 700 11px/1.35 system-ui, sans-serif; white-space: nowrap; color: #0f172a; }
@@ -815,12 +815,10 @@
 
     // ===================== APs na planta =====================
     const corCanal = c => c ? `hsl(${(c * 47) % 360} 70% 38%)` : (c === 0 ? '#0f766e' : '#64748b');
-    // texto do canal: 0 = automático (escolhido pelo AP), null = não definido
+    // etiqueta na planta: só o número do canal; automático (0) ou não definido (null) não mostram nada
     function textoCanal(ap) {
         const c = banda === '2g' ? ap.canal_2g : ap.canal_5g;
-        const l = banda === '2g' ? ap.largura_2g : ap.largura_5g;
-        const t = c ? `ch ${c}` : (c === 0 ? 'ch auto' : '');
-        return t && l ? `${t} · ${l} MHz` : t;
+        return c ? String(c) : '';
     }
     function desenharAps() {
         marcasAps.innerHTML = '';
@@ -837,11 +835,14 @@
                 <div class="etiqueta"><div class="rotulo"><span class="nome"></span></div></div>`;
             const rot = el.querySelector('.rotulo');
             rot.querySelector('.nome').textContent = ap.nome;
-            const ch = document.createElement('span');
-            ch.className = 'canal';
-            ch.style.background = corCanal(canal);
-            ch.textContent = textoCanal(ap) || 'sem canal';
-            rot.appendChild(ch);
+            const texto = textoCanal(ap);
+            if (texto) {
+                const ch = document.createElement('span');
+                ch.className = 'canal';
+                ch.style.background = corCanal(canal);
+                ch.textContent = texto;
+                rot.appendChild(ch);
+            }
             marcasAps.appendChild(el);
         });
         ajustarInverso();

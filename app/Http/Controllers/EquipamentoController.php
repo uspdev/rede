@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\EquipamentoRequest;
 use App\Models\Equipamento;
 use App\Models\Rede;
+use App\Models\TipoEquipamento;
 use App\Support\NetworkOps;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -18,7 +19,7 @@ class EquipamentoController extends Controller
      */
     private function busca(Request $request)
     {
-        $query = Equipamento::query()->with('rede');
+        $query = Equipamento::query()->with('rede', 'tipos');
 
         // administrador de rede só vê os equipamentos das redes dele
         if (!Gate::allows('admin')) {
@@ -37,6 +38,9 @@ class EquipamentoController extends Controller
         $request->boolean('desativados') && Gate::allows('admin') ? $query->desativados() : $query->ativos();
         if (filled($request->rede_id)) {
             $query->where('rede_id', $request->rede_id);
+        }
+        if (filled($request->tipo_equipamento_id)) {
+            $query->whereHas('tipos', fn ($q) => $q->whereKey($request->tipo_equipamento_id));
         }
         return $query;
     }
@@ -60,6 +64,7 @@ class EquipamentoController extends Controller
         return view('equipamentos.index', [
             'equipamentos' => $this->busca($request)->orderByDesc('id')->paginate(20)->withQueryString(),
             'redes' => $redes,
+            'tiposEquipamento' => TipoEquipamento::orderBy('nome')->get(),
             'totais' => $totais,
         ]);
     }
@@ -73,11 +78,12 @@ class EquipamentoController extends Controller
         return response()->streamDownload(function () use ($equipamentos) {
             $saida = fopen('php://output', 'w');
             fwrite($saida, "\xEF\xBB\xBF"); // BOM: acentos certos no Excel
-            fputcsv($saida, ['patrimonio', 'descricao', 'macaddress', 'local', 'ativo', 'ip', 'rede'], ';');
+            fputcsv($saida, ['patrimonio', 'descricao', 'macaddress', 'local', 'ativo', 'ip', 'rede', 'tipos'], ';');
             foreach ($equipamentos as $e) {
                 fputcsv($saida, [
                     $e->patrimonio, $e->descricao, $e->macaddress, $e->local,
                     $e->ativo ? 'sim' : 'não', $e->ip, $e->rede?->nome,
+                    $e->tipos->pluck('nome')->implode(', '),
                 ], ';');
             }
             fclose($saida);
@@ -90,6 +96,7 @@ class EquipamentoController extends Controller
         return view('equipamentos.form', [
             'equipamento' => new Equipamento,
             'redes' => $this->redesPermitidas(),
+            'tiposEquipamento' => TipoEquipamento::orderBy('nome')->get(),
         ]);
     }
 
@@ -103,7 +110,10 @@ class EquipamentoController extends Controller
         if ($aviso && !Gate::allows('desativar', $equipamento)) {
             return back()->withErrors(['ip' => $aviso])->withInput();
         }
-        $equipamento->save();
+        DB::transaction(function () use ($equipamento, $dados) {
+            $equipamento->save();
+            $equipamento->sincronizarTipos($dados['tipos'] ?? []);
+        });
 
         $this->flashAlocacao($aviso, $equipamento->ativo ? 'Equipamento cadastrado com sucesso!' : 'Equipamento cadastrado como desativado.');
         return $this->voltar($equipamento);
@@ -112,7 +122,7 @@ class EquipamentoController extends Controller
     public function show(Equipamento $equipamento)
     {
         Gate::authorize('view', $equipamento);
-        $equipamento->load('rede', 'files', 'ap');
+        $equipamento->load('rede', 'files', 'ap', 'tipos');
         return view('equipamentos.show', compact('equipamento'));
     }
 
@@ -120,7 +130,9 @@ class EquipamentoController extends Controller
     {
         Gate::authorize('update', $equipamento);
         $redes = $this->redesPermitidas();
-        return view('equipamentos.form', compact('equipamento', 'redes'));
+        $tiposEquipamento = TipoEquipamento::orderBy('nome')->get();
+        $equipamento->load('tipos');
+        return view('equipamentos.form', compact('equipamento', 'redes', 'tiposEquipamento'));
     }
 
     public function update(EquipamentoRequest $request, Equipamento $equipamento)
@@ -134,7 +146,10 @@ class EquipamentoController extends Controller
             // sem IP o equipamento ficaria desativado e fora da rede: para o administrador de rede, nada é salvo
             return back()->withErrors(['ip' => $aviso])->withInput();
         }
-        $equipamento->save();
+        DB::transaction(function () use ($equipamento, $dados) {
+            $equipamento->save();
+            $equipamento->sincronizarTipos($dados['tipos'] ?? []);
+        });
 
         $this->flashAlocacao($aviso, $equipamento->ativo ? 'Equipamento atualizado com sucesso!' : 'Equipamento salvo como desativado (sem IP e sem rede).');
         return $this->voltar($equipamento);

@@ -14,6 +14,7 @@ $menu = [
             ['text' => 'Ativos', 'url' => config('app.url') . '/equipamentos', 'can' => 'equipamentos'],
             ['text' => 'Desativados', 'url' => config('app.url') . '/equipamentos?desativados=1', 'can' => 'admin'],
             ['text' => 'Cadastrar', 'url' => config('app.url') . '/equipamentos/create', 'can' => 'equipamentos'],
+            ['text' => 'Tipos de equipamento', 'url' => config('app.url') . '/tipos-equipamento', 'can' => 'admin'],
         ],
     ],
     [
@@ -35,6 +36,11 @@ $menu = [
         'text' => '<i class="fas fa-tools"></i> Administração',
         'can' => 'admin',
         'submenu' => [
+            [
+                'text' => '<i class="fas fa-tags"></i> Tipos de Equipamento',
+                'url' => config('app.url') . '/tipos-equipamento',
+                'can' => 'admin',
+            ],
             [
                 'text' => '<i class="fas fa-plug"></i> Tipos de Porta de Patch Panel',
                 'url' => config('app.url') . '/tipo-portas',

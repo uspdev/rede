@@ -18,6 +18,7 @@ class Auditoria
     /** Tipos de registro auditados: classe => [nome, ícone Font Awesome] */
     public const MODELOS = [
         Models\Equipamento::class => ['Equipamento', 'fa-desktop'],
+        Models\TipoEquipamento::class => ['Tipo de equipamento', 'fa-tags'],
         Models\Rede::class => ['Rede', 'fa-sitemap'],
         Models\Ap::class => ['AP', 'fa-wifi'],
         Models\TipoAp::class => ['Tipo de AP', 'fa-sliders-h'],
@@ -97,7 +98,7 @@ class Auditoria
         'mimetype' => 'Tipo do arquivo', 'recorte' => 'Recorte', 'calibracao' => 'Calibração da escala',
         'escala_m_por_unidade' => 'Escala (m por unidade)', 'escala_marcadores' => 'Tamanho dos marcadores',
         'wifi_config' => 'Ajustes do mapa de calor', 'tipo' => 'Tipo', 'pontos' => 'Pontos',
-        'key' => 'Chave', 'value' => 'Valor', 'redes' => 'Redes', 'administradores' => 'Administradores da rede',
+        'key' => 'Chave', 'value' => 'Valor', 'redes' => 'Redes', 'tipos' => 'Tipos', 'administradores' => 'Administradores da rede',
         'rede_id' => 'Rede', 'predio_id' => 'Prédio', 'planta_id' => 'Planta', 'sala_id' => 'Sala',
         'rack_id' => 'Rack', 'telecom_room_id' => 'Telecom room', 'patch_panel_id' => 'Patch panel',
         'network_switch_id' => 'Switch', 'modelo_switch_id' => 'Modelo', 'tipo_ap_id' => 'Tipo de AP',
@@ -177,6 +178,7 @@ class Auditoria
         try {
             return match (true) {
                 $m instanceof Models\Equipamento => route('equipamentos.show', $m),
+                $m instanceof Models\TipoEquipamento => route('tipos-equipamento.edit', $m),
                 $m instanceof Models\Rede => route('redes.show', $m),
                 $m instanceof Models\Ap => route('aps.edit', $m),
                 $m instanceof Models\TipoAp => route('tipos-ap.show', $m),

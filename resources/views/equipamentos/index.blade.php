@@ -34,8 +34,16 @@
 
         <form method="GET" action="{{ route('equipamentos.index') }}" class="mb-3">
             <div class="row g-2 align-items-center">
-                <div class="col-md-5">
+                <div class="col-md-4">
                     <input type="text" class="form-control" name="search" value="{{ request('search') }}" placeholder="MAC, patrimônio, IP, local ou descrição">
+                </div>
+                <div class="col-md-2">
+                    <select name="tipo_equipamento_id" class="form-select">
+                        <option value="">Todos os tipos</option>
+                        @foreach($tiposEquipamento as $tipo)
+                            <option value="{{ $tipo->id }}" @selected(request('tipo_equipamento_id') == $tipo->id)>{{ $tipo->nome }}</option>
+                        @endforeach
+                    </select>
                 </div>
                 <div class="col-md-3">
                     <select name="rede_id" class="form-select">
@@ -52,7 +60,7 @@
                 </div>
                 <div class="col-md-auto">
                     <button type="submit" class="btn btn-primary"><i class="fas fa-search"></i> Buscar</button>
-                    @if(request()->hasAny(['search', 'rede_id', 'desativados']))
+                    @if(request()->hasAny(['search', 'rede_id', 'tipo_equipamento_id', 'desativados']))
                         <a href="{{ route('equipamentos.index') }}" class="btn btn-link">limpar</a>
                     @endif
                 </div>
@@ -70,6 +78,7 @@
                         <tr>
                             <th>MAC address</th>
                             <th>Patrimônio</th>
+                            <th>Tipos</th>
                             <th>IP</th>
                             <th>Rede</th>
                             <th>Local / descrição</th>
@@ -81,6 +90,11 @@
                             <tr>
                                 <td><a href="{{ route('equipamentos.show', $equipamento) }}"><code>{{ $equipamento->macaddress }}</code></a></td>
                                 <td>{{ $equipamento->patrimonio }}</td>
+                                <td>
+                                    @foreach($equipamento->tipos as $tipo)
+                                        @include('tipos-equipamento.badge', ['tipo' => $tipo])
+                                    @endforeach
+                                </td>
                                 <td>{!! $equipamento->ip ? e($equipamento->ip) : '<span class="badge bg-secondary">desativado</span>' !!}</td>
                                 <td>
                                     @if($equipamento->rede)
