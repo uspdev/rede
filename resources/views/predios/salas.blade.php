@@ -19,7 +19,11 @@
         <div class="card shadow-sm">
             <div class="card-body">
                 <div class="secao-titulo">
-                    <h2><i class="fas fa-door-open text-secondary"></i> Salas/Ambientes <span class="badge bg-secondary">{{ $salas->count() }}</span></h2>
+                    <h2><i class="fas fa-door-open text-secondary"></i> Salas/Ambientes
+                        <span class="badge bg-secondary">{{ $salas->count() }} {{ $salas->count() == 1 ? 'sala/ambiente' : 'salas/ambientes' }}</span>
+                        <span class="badge bg-primary">{{ $salas->sum('patch_panels_count') }} {{ $salas->sum('patch_panels_count') == 1 ? 'ponto' : 'pontos' }} no patch panel</span>
+                        <span class="badge bg-success">{{ $salas->whereNotNull('planta_id')->count() }} na planta</span>
+                    </h2>
                     <div class="d-flex gap-2">
                         @if($salas->count() > 8)
                             <input type="search" id="sala-busca" class="form-control form-control-sm" style="max-width: 220px;" placeholder="Buscar sala/ambiente…">
@@ -40,7 +44,7 @@
                                     <th>Nome</th>
                                     <th>Descrição</th>
                                     <th>Planta</th>
-                                    <th class="text-center" title="Portas de patch panel ligadas à sala">Pontos</th>
+                                    <th class="text-center" title="Portas de patch panel ligadas à sala">Pontos no patch panel</th>
                                     <th width="200px">Ações</th>
                                 </tr>
                             </thead>
@@ -57,7 +61,7 @@
                                         @endif
                                     </td>
                                     <td class="text-center">
-                                        <span class="badge {{ $sala->patch_panels_count ? 'bg-primary' : 'bg-light text-muted border' }}">{{ $sala->patch_panels_count }}</span>
+                                        <span class="badge {{ $sala->patch_panels_count ? 'bg-primary' : 'bg-light text-muted border' }}">{{ $sala->patch_panels_count }} {{ $sala->patch_panels_count == 1 ? 'ponto' : 'pontos' }}</span>
                                     </td>
                                     <td>
                                         <a href="{{ route('salas.show', ['sala' => $sala]) }}" class="btn btn-info btn-sm">Ver</a>
