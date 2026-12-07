@@ -30,6 +30,7 @@
                     <dt class="col-sm-4">NetBIOS</dt><dd class="col-sm-8">{{ $rede->netbios ?: '—' }}</dd>
                     <dt class="col-sm-4">Domínio (AD)</dt><dd class="col-sm-8">{{ $rede->ad_domain ?: '—' }}</dd>
                     <dt class="col-sm-4">Opções da subnet</dt><dd class="col-sm-8"><pre class="mb-0 small">{{ $rede->dhcpd_subnet_options }}</pre></dd>
+                    <dt class="col-sm-4">Opções da subnet (Kea)</dt><dd class="col-sm-8"><pre class="mb-0 small">{{ $rede->kea_subnet_options ?: '—' }}</pre></dd>
                 </dl>
             </div>
         </div>

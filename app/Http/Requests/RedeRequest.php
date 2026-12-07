@@ -59,6 +59,7 @@ class RedeRequest extends FormRequest
                 }
             }],
             'dhcpd_subnet_options' => ['nullable', 'string'],
+            'kea_subnet_options' => ['nullable', 'string', \App\Support\DhcpConfig::regraJsonObjeto('Opções extras da subnet (Kea)')],
             'active_dhcp' => ['boolean'],
         ];
     }

@@ -8,7 +8,8 @@ use Illuminate\Database\Eloquent\Model;
 /**
  * Configurações chave/valor do DHCP:
  *  - dhcp_global: parâmetros globais do dhcpd.conf (as linhas "option x y;" também vão para o Kea);
- *  - shared_network: shared-networks além da default, separadas por vírgula.
+ *  - shared_network: shared-networks além da default, separadas por vírgula;
+ *  - kea_global: JSON com chaves extras do "Dhcp4" do Kea (ex.: client-classes, option-def).
  */
 class Config extends Model implements \OwenIt\Auditing\Contracts\Auditable
 {
@@ -16,7 +17,7 @@ class Config extends Model implements \OwenIt\Auditing\Contracts\Auditable
 
     protected $fillable = ['key', 'value'];
 
-    public const CHAVES = ['dhcp_global', 'shared_network'];
+    public const CHAVES = ['dhcp_global', 'shared_network', 'kea_global'];
 
     public static function valor(string $chave): ?string
     {

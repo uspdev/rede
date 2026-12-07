@@ -21,6 +21,7 @@ class DhcpController extends Controller
         return view('config.index', [
             'dhcpGlobal' => Config::valor('dhcp_global') ?? "ddns-update-style none;\ndefault-lease-time 86400;\nmax-lease-time 86400;\nauthoritative;",
             'sharedNetwork' => Config::valor('shared_network'),
+            'keaGlobal' => Config::valor('kea_global'),
             'apiHabilitada' => filled(config('dhcp.consumer_deploy_key')),
         ]);
     }
@@ -31,10 +32,12 @@ class DhcpController extends Controller
         $request->validate([
             'dhcp_global' => 'nullable|string',
             'shared_network' => ['nullable', 'string', 'max:1000', 'regex:/^[\w\-, ]*$/'],
+            'kea_global' => ['nullable', 'string', DhcpConfig::regraJsonObjeto('Configuração global do Kea')],
         ], ['shared_network.regex' => 'shared-networks: use só letras, números, "-" e "_", separados por vírgula.']);
 
         Config::definir('dhcp_global', $request->dhcp_global);
         Config::definir('shared_network', $request->shared_network);
+        Config::definir('kea_global', $request->kea_global);
 
         session()->flash('alert-success', 'Configurações do DHCP salvas.');
         return redirect()->route('config.index');

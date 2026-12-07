@@ -226,7 +226,7 @@ class EquipamentoRedeTest extends TestCase
         $kea = DhcpConfig::kea();
         $this->assertSame([['name' => 'domain-name-servers', 'data' => '8.8.8.8']], $kea['Dhcp4']['option-data']);
         $subnets = collect($kea['Dhcp4']['shared-networks'])->flatMap(fn ($sn) => $sn['subnet4'])->keyBy('subnet');
-        $this->assertSame(['hw-address' => 'aa:bb:cc:00:04:01', 'ip-address' => '10.99.0.2', 'hostname' => "equipamento{$eq->id}"],
+        $this->assertSame(['hw-address' => 'aa:bb:cc:00:04:01', 'ip-address' => '10.99.0.2'],
             $subnets['10.99.0.0/29']['reservations'][0]);
         $this->assertSame((int) sprintf('%u', ip2long('10.99.3.0')), $subnets['10.99.3.0/29']['id']);
 

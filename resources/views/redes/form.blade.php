@@ -65,6 +65,15 @@
                         <label class="form-label" for="dhcpd_subnet_options">Opções extras da subnet (dhcpd.conf)</label>
                         <textarea class="form-control text-monospace" id="dhcpd_subnet_options" name="dhcpd_subnet_options" rows="3">{{ old('dhcpd_subnet_options', $rede->dhcpd_subnet_options) }}</textarea>
                     </div>
+                    <div class="col-md-12">
+                        <label class="form-label" for="kea_subnet_options">Opções extras da subnet (Kea, JSON)</label>
+                        <textarea class="form-control text-monospace @error('kea_subnet_options') is-invalid @enderror" id="kea_subnet_options" name="kea_subnet_options" rows="3" placeholder='{ "pools": [ { "pool": "10.0.0.10 - 10.0.0.250" } ] }'>{{ old('kea_subnet_options', $rede->kea_subnet_options) }}</textarea>
+                        @error('kea_subnet_options')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                        <small class="text-muted">
+                            Objeto JSON somado à subnet no Kea. Sem <code>pools</code>, a subnet só entrega IP aos equipamentos cadastrados
+                            (como o <code>deny unknown-clients</code>); para aceitar qualquer aparelho, informe os <code>pools</code>.
+                        </small>
+                    </div>
                 </div>
                 <div class="mt-3">
                     <label class="d-block mb-0"><input type="checkbox" class="form-check-input solto" name="active_dhcp" value="1" @checked(old('active_dhcp', $rede->active_dhcp))> Incluir esta rede na configuração do DHCP</label>

@@ -33,6 +33,16 @@
                 <input type="text" class="form-control" id="shared_network" name="shared_network" value="{{ old('shared_network', $sharedNetwork) }}" placeholder="labs, externos">
                 <small class="text-muted">Por padrão todas as subnets ficam na shared-network <code>default</code>. Separe as outras por vírgula.</small>
             </div>
+            <div class="mb-3">
+                <label class="form-label" for="kea_global">Configuração global do Kea (JSON)</label>
+                <textarea class="form-control text-monospace" id="kea_global" name="kea_global" rows="10" placeholder='{ "client-classes": [ ... ] }'>{{ old('kea_global', $keaGlobal) }}</textarea>
+                @error('kea_global')<div class="text-danger small">{{ $message }}</div>@enderror
+                <small class="text-muted">
+                    Objeto JSON com chaves do <code>Dhcp4</code> do Kea (ex.: <code>client-classes</code>, <code>option-def</code>).
+                    Cada chave substitui a gerada; em <code>option-data</code> as opções são somadas (mesmo nome: vale a daqui).
+                    Já são convertidos do dhcpd.conf: as linhas <code>option</code>, <code>default-lease-time</code>, <code>max-lease-time</code> e <code>authoritative</code>.
+                </small>
+            </div>
             <button type="submit" class="btn btn-primary">Salvar</button>
         </form>
     </div>

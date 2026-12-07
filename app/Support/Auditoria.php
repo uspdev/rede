@@ -80,7 +80,7 @@ class Auditoria
         'ativo' => 'Ativo', 'vencimento' => 'Vencimento',
         'iprede' => 'Endereço da rede', 'cidr' => 'CIDR', 'gateway' => 'Gateway', 'vlan' => 'VLAN',
         'dns' => 'DNS', 'ntp' => 'NTP', 'netbios' => 'NetBIOS', 'ad_domain' => 'Domínio AD',
-        'shared_network' => 'Shared network', 'dhcpd_subnet_options' => 'Opções da subnet (dhcpd)',
+        'shared_network' => 'Shared network', 'dhcpd_subnet_options' => 'Opções da subnet (dhcpd)', 'kea_subnet_options' => 'Opções da subnet (Kea)',
         'active_dhcp' => 'DHCP ativo', 'onlyadmin' => 'Só administradores',
         'hostname' => 'Hostname', 'ordem' => 'Posição no rack', 'fabricante' => 'Fabricante',
         'qtde_portas' => 'Quantidade de portas', 'poe' => 'PoE', 'numeracao_portas' => 'Numeração das portas',

@@ -24,7 +24,7 @@ Ele substitui planilhas e anotações soltas. Quando alguém pergunta "qual IP e
 - **Cadastro das redes** (faixa de IP, gateway, VLAN, DNS etc.), com a contagem de IPs livres em cada uma.
 - **Administradores de rede:** uma pessoa pode ser responsável por uma ou mais redes. Ela entra no sistema e vê e cadastra **apenas** os equipamentos das redes dela, sem acesso ao resto.
 - **Migrar equipamentos entre redes:** move todos os equipamentos de uma rede para outra de uma vez; cada um recebe automaticamente um IP livre na rede nova.
-- **Geração do DHCP:** o sistema gera sozinho o arquivo de configuração dos servidores DHCP (formatos *ISC dhcpd* e *Kea*). Os servidores baixam esse arquivo automaticamente, então um equipamento cadastrado aqui passa a receber o IP certo sem ninguém editar arquivo à mão.
+- **Geração do DHCP:** o sistema gera sozinho o arquivo de configuração dos servidores DHCP (formatos *ISC dhcpd* e *Kea*). Os servidores baixam esse arquivo automaticamente, então um equipamento cadastrado aqui passa a receber o IP certo sem ninguém editar arquivo à mão. No Kea, cada rede entrega IP só aos equipamentos cadastrados; regras especiais (faixa aberta para visitantes, configuração automática de telefones etc.) ficam nas "opções extras do Kea" da rede e na configuração global do Kea.
 
 ### Prédios, plantas e salas
 
