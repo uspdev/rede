@@ -40,7 +40,7 @@ class EquipamentoRedeTest extends TestCase
     {
         return Rede::create($dados + [
             'nome' => 'Rede Teste ' . uniqid(), 'iprede' => '10.99.0.0', 'cidr' => 29, 'gateway' => '10.99.0.1',
-            'shared_network' => 'default', 'active_dhcp' => true,
+            'active_dhcp' => true,
             'dhcpd_subnet_options' => 'deny unknown-clients;',
         ]);
     }
@@ -170,8 +170,10 @@ class EquipamentoRedeTest extends TestCase
     public function test_crud_e_migracao_de_redes(): void
     {
         $this->actingAs($this->admin);
-        $dados = ['nome' => 'Rede Nova Teste', 'iprede' => '10.98.0.0', 'cidr' => 24, 'gateway' => '10.98.0.1',
-            'shared_network' => 'default', 'dns' => '8.8.8.8, 1.1.1.1', 'active_dhcp' => 1];
+        $dados = ['nome' => 'Rede Nova Teste', 'iprede' => '10.98.0.0', 'cidr' => 24, 'gateway' => '10.98.0.1', 'vlan' => 3998,
+            'dns' => '8.8.8.8, 1.1.1.1', 'active_dhcp' => 1];
+
+        $this->post('/redes', ['vlan' => ''] + $dados)->assertSessionHasErrors('vlan'); // VLAN obrigatória no DHCP
 
         $this->post('/redes', ['iprede' => '10.98.0.5'] + $dados)->assertSessionHasErrors('iprede'); // não é endereço de rede
         $this->post('/redes', ['gateway' => '10.97.0.1'] + $dados)->assertSessionHasErrors('gateway');
@@ -206,9 +208,10 @@ class EquipamentoRedeTest extends TestCase
     public function test_gera_dhcpd_e_kea(): void
     {
         Config::definir('dhcp_global', "authoritative;\noption domain-name-servers 8.8.8.8;");
-        Config::definir('shared_network', 'labs');
-        $rede = $this->rede(['dns' => '1.1.1.1', 'ad_domain' => 'teste.usp.br']);
-        $labs = $this->rede(['iprede' => '10.99.3.0', 'gateway' => '10.99.3.1', 'shared_network' => 'labs']);
+        $rede = $this->rede(['dns' => '1.1.1.1', 'ad_domain' => 'teste.usp.br', 'vlan' => 3999]);
+        $valida = $this->rede(['iprede' => '10.99.2.0', 'gateway' => '10.99.2.1', 'vlan' => 3999]); // mesma VLAN
+        $labs = $this->rede(['iprede' => '10.99.3.0', 'gateway' => '10.99.3.1', 'vlan' => 3997]);
+        $semVlan = $this->rede(['iprede' => '10.99.5.0', 'gateway' => '10.99.5.1']);
         $fora = $this->rede(['iprede' => '10.99.4.0', 'gateway' => '10.99.4.1', 'active_dhcp' => false]);
         $eq = new Equipamento(['macaddress' => 'aa:bb:cc:00:04:01', 'vencimento' => now()->addYear()]);
         $eq->alocar($rede->id, null);
@@ -216,8 +219,9 @@ class EquipamentoRedeTest extends TestCase
 
         $conf = DhcpConfig::dhcpd();
         $this->assertStringContainsString("authoritative;", $conf);
-        $this->assertStringContainsString('shared-network "labs" {', $conf);
-        $this->assertStringContainsString('shared-network "default" {', $conf);
+        $this->assertStringContainsString('shared-network "vlan3997" {', $conf);
+        $this->assertStringContainsString("shared-network \"rede{$semVlan->id}\" {", $conf);
+        $this->assertStringNotContainsString('shared-network "default"', $conf);
         $this->assertStringContainsString("subnet 10.99.0.0 netmask 255.255.255.248 {\n    range 10.99.0.1 10.99.0.6;", $conf);
         $this->assertStringContainsString('option domain-name "teste.usp.br";', $conf);
         $this->assertStringContainsString("host equipamento{$eq->id} {\n       hardware ethernet aa:bb:cc:00:04:01;\n       fixed-address 10.99.0.2;", $conf);
@@ -229,6 +233,12 @@ class EquipamentoRedeTest extends TestCase
         $this->assertSame(['hw-address' => 'aa:bb:cc:00:04:01', 'ip-address' => '10.99.0.2'],
             $subnets['10.99.0.0/29']['reservations'][0]);
         $this->assertSame((int) sprintf('%u', ip2long('10.99.3.0')), $subnets['10.99.3.0/29']['id']);
+
+        // shared-networks pela VLAN: mesma VLAN juntas, VLANs diferentes separadas, sem VLAN sozinha
+        $porNome = collect($kea['Dhcp4']['shared-networks'])->mapWithKeys(fn ($sn) => [$sn['name'] => collect($sn['subnet4'])->pluck('subnet')->all()]);
+        $this->assertSame(['10.99.0.0/29', '10.99.2.0/29'], $porNome['vlan3999']);
+        $this->assertSame(['10.99.3.0/29'], $porNome['vlan3997']);
+        $this->assertSame(['10.99.5.0/29'], $porNome["rede{$semVlan->id}"]);
 
         // telas do admin
         $this->actingAs($this->admin);

@@ -54,7 +54,7 @@ class TipoEquipamentoTest extends TestCase
         $this->actingAs($this->admin());
         $rede = Rede::create([
             'nome' => 'Rede Teste ' . uniqid(), 'iprede' => '10.99.0.0', 'cidr' => 29, 'gateway' => '10.99.0.1',
-            'shared_network' => 'default', 'active_dhcp' => true,
+            'active_dhcp' => true,
         ]);
         $impressora = TipoEquipamento::create(['nome' => 'Impressora T ' . uniqid()]);
         $scanner = TipoEquipamento::create(['nome' => 'Scanner T ' . uniqid()]);

@@ -15,7 +15,7 @@ class Rede extends Model implements \OwenIt\Auditing\Contracts\Auditable
     protected $fillable = [
         'nome', 'iprede', 'cidr', 'gateway', 'vlan',
         'dns', 'ntp', 'netbios', 'ad_domain',
-        'shared_network', 'dhcpd_subnet_options', 'kea_subnet_options', 'active_dhcp',
+        'dhcpd_subnet_options', 'kea_subnet_options', 'active_dhcp',
         'user_id',
     ];
 

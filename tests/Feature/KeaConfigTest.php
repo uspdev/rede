@@ -43,9 +43,9 @@ class KeaConfigTest extends TestCase
         ]));
 
         $fechada = Rede::create(['nome' => 'Kea Fechada ' . uniqid(), 'iprede' => '10.98.0.0', 'cidr' => 29, 'gateway' => '10.98.0.1',
-            'shared_network' => 'default', 'active_dhcp' => true]);
+            'active_dhcp' => true]);
         $aberta = Rede::create(['nome' => 'Kea Aberta ' . uniqid(), 'iprede' => '10.98.1.0', 'cidr' => 29, 'gateway' => '10.98.1.1',
-            'shared_network' => 'default', 'active_dhcp' => true, 'dns' => '8.8.8.8',
+            'active_dhcp' => true, 'dns' => '8.8.8.8',
             'kea_subnet_options' => '{"pools": [{"pool": "10.98.1.2 - 10.98.1.6"}], "option-data": [{"name": "domain-name-servers", "data": "1.1.1.1"}], "require-client-classes": ["voip"]}']);
         $eq = new Equipamento(['macaddress' => '02:98:00:00:00:01', 'ativo' => true]);
         $eq->alocar($fechada->id, null);
@@ -86,7 +86,7 @@ class KeaConfigTest extends TestCase
 
         $rede = Rede::where('active_dhcp', true)->first() ?? $this->markTestSkipped('Sem rede no banco local.');
         $this->get("/redes/{$rede->id}/edit")->assertOk()->assertSee('Opções extras da subnet (Kea, JSON)');
-        $dados = $rede->only(['nome', 'iprede', 'cidr', 'gateway', 'vlan', 'dns', 'ntp', 'netbios', 'ad_domain', 'shared_network', 'dhcpd_subnet_options', 'active_dhcp']);
+        $dados = $rede->only(['nome', 'iprede', 'cidr', 'gateway', 'vlan', 'dns', 'ntp', 'netbios', 'ad_domain', 'dhcpd_subnet_options', 'active_dhcp']);
         $this->put("/redes/{$rede->id}", $dados + ['kea_subnet_options' => 'pools'])->assertSessionHasErrors('kea_subnet_options');
         $this->put("/redes/{$rede->id}", $dados + ['kea_subnet_options' => '{"pools": []}'])->assertSessionHasNoErrors();
         $this->assertSame('{"pools": []}', $rede->fresh()->kea_subnet_options);

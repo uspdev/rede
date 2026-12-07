@@ -3,7 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\RedeRequest;
-use App\Models\Config;
 use App\Models\Rede;
 use App\Models\User;
 use App\Support\Auditoria;
@@ -26,9 +25,8 @@ class RedeController extends Controller
     public function create()
     {
         Gate::authorize('admin');
-        $rede = new Rede(['active_dhcp' => true, 'shared_network' => 'default',
-            'dhcpd_subnet_options' => 'deny unknown-clients;']);
-        return view('redes.form', ['rede' => $rede, 'sharedNetworks' => Config::sharedNetworks()]);
+        $rede = new Rede(['active_dhcp' => true, 'dhcpd_subnet_options' => 'deny unknown-clients;']);
+        return view('redes.form', ['rede' => $rede]);
     }
 
     public function store(RedeRequest $request)
@@ -97,7 +95,7 @@ class RedeController extends Controller
     public function edit(Rede $rede)
     {
         Gate::authorize('admin');
-        return view('redes.form', ['rede' => $rede, 'sharedNetworks' => Config::sharedNetworks()]);
+        return view('redes.form', ['rede' => $rede]);
     }
 
     public function update(RedeRequest $request, Rede $rede)

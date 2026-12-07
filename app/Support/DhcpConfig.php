@@ -15,7 +15,9 @@ use Illuminate\Support\Collection;
  * As duas são independentes: o dhcpd usa dhcp_global e dhcpd_subnet_options; o Kea usa
  * kea_global e kea_subnet_options (JSON). Os dados das redes (gateway, DNS, reservas...) valem para as duas.
  *
- * As redes são agrupadas por shared-network (Config shared_network + "default").
+ * As redes são agrupadas em shared-networks pela VLAN: redes da mesma VLAN (ex.: a /30
+ * pública do roteador, que é o giaddr do relay, e a rede privada dos clientes) ficam juntas.
+ * Assim um MAC reservado numa VLAN não recebe IP se for ligado em outra.
  */
 class DhcpConfig
 {
@@ -26,26 +28,21 @@ class DhcpConfig
         return ($datas ? Carbon::parse(max($datas)) : now())->format('d/m/Y H:i:s');
     }
 
-    /** shared-network → redes ativas no DHCP, só as que têm alguma rede */
+    /** Nome da shared-network da rede: "vlan<N>", ou "rede<id>" (sozinha) se não tiver VLAN */
+    public static function sharedNetwork(Rede $rede): string
+    {
+        return $rede->vlan ? "vlan{$rede->vlan}" : "rede{$rede->id}";
+    }
+
+    /** shared-network → redes ativas no DHCP, agrupadas pela VLAN (ordem: VLAN, depois id) */
     private static function redesPorSharedNetwork(): array
     {
-        // sem shared-networks extras configuradas, todas as redes ativas vão para a "default"
-        $semExtras = NetworkOps::lista(Config::valor('shared_network')) === [];
-
-        $grupos = [];
-        foreach (Config::sharedNetworks() as $nome) {
-            $redes = Rede::where('active_dhcp', true)
-                ->when(!$semExtras, fn ($q) => $q->where(fn ($q) => $nome === 'default'
-                    ? $q->where('shared_network', 'default')->orWhereNull('shared_network')->orWhere('shared_network', '')
-                    : $q->where('shared_network', $nome)))
-                ->with(['equipamentos' => fn ($q) => $q->ativos()->whereNotNull('ip')->orderBy('id')])
-                ->orderBy('id')
-                ->get();
-            if ($redes->isNotEmpty()) {
-                $grupos[$nome] = $redes;
-            }
-        }
-        return $grupos;
+        return Rede::where('active_dhcp', true)
+            ->with(['equipamentos' => fn ($q) => $q->ativos()->whereNotNull('ip')->orderBy('id')])
+            ->orderByRaw('vlan IS NULL')->orderBy('vlan')->orderBy('id')
+            ->get()
+            ->groupBy(fn (Rede $rede) => self::sharedNetwork($rede))
+            ->all();
     }
 
     public static function dhcpd(): string

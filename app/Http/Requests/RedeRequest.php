@@ -2,7 +2,6 @@
 
 namespace App\Http\Requests;
 
-use App\Models\Config;
 use App\Models\Rede;
 use App\Support\NetworkOps;
 use Illuminate\Foundation\Http\FormRequest;
@@ -29,7 +28,6 @@ class RedeRequest extends FormRequest
 
         return [
             'nome' => ['required', 'string', 'max:255', Rule::unique('redes', 'nome')->ignore($rede?->id)],
-            'shared_network' => ['required', Rule::in(Config::sharedNetworks())],
             'iprede' => ['required', 'ipv4', 'different:gateway', function ($attribute, $value, $fail) use ($rede) {
                 $cidr = (int) $this->input('cidr');
                 if ($cidr < 8 || $cidr > 30) {
@@ -44,7 +42,8 @@ class RedeRequest extends FormRequest
                 }
             }],
             'cidr' => ['required', 'integer', 'min:8', 'max:30'],
-            'vlan' => ['nullable', 'integer', 'min:1', 'max:4094'],
+            // a VLAN define a shared-network do DHCP: obrigatória para redes no DHCP
+            'vlan' => [Rule::requiredIf($this->boolean('active_dhcp')), 'nullable', 'integer', 'min:1', 'max:4094'],
             'gateway' => ['required', 'ipv4', function ($attribute, $value, $fail) {
                 if (!NetworkOps::pertenceRede($value, $this->input('iprede'), $this->input('cidr'))) {
                     $fail('O gateway não está no range da rede.');

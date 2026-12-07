@@ -28,7 +28,6 @@
                             <th>Rede</th>
                             <th>VLAN</th>
                             <th>Gateway</th>
-                            <th>shared-network</th>
                             <th class="text-right" title="Equipamentos ativos, com IP na rede">Equipamentos ativos</th>
                             <th>DHCP</th>
                             <th style="width: 110px;">Ações</th>
@@ -43,7 +42,6 @@
                                 <td><code>{{ $rede->iprede }}/{{ $rede->cidr }}</code></td>
                                 <td>{{ $rede->vlan }}</td>
                                 <td>{{ $rede->gateway }}</td>
-                                <td>{{ $rede->shared_network }}</td>
                                 <td class="text-right">{{ number_format($rede->equipamentos_count, 0, ',', '.') }}</td>
                                 <td>{!! $rede->active_dhcp ? '<span class="badge badge-success">ativa</span>' : '<span class="badge badge-light">fora</span>' !!}</td>
                                 <td>

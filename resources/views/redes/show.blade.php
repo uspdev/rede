@@ -24,7 +24,7 @@
             <div class="col-md-6">
                 <dl class="row mb-0">
                     <dt class="col-sm-4">DHCP</dt><dd class="col-sm-8">{!! $rede->active_dhcp ? '<span class="badge badge-success">ativa</span>' : '<span class="badge badge-light">fora da configuração</span>' !!}</dd>
-                    <dt class="col-sm-4">shared-network</dt><dd class="col-sm-8">{{ $rede->shared_network }}</dd>
+                    <dt class="col-sm-4">shared-network</dt><dd class="col-sm-8"><code>{{ \App\Support\DhcpConfig::sharedNetwork($rede) }}</code></dd>
                     <dt class="col-sm-4">DNS</dt><dd class="col-sm-8">{{ $rede->dns ?: '—' }}</dd>
                     <dt class="col-sm-4">NTP</dt><dd class="col-sm-8">{{ $rede->ntp ?: '—' }}</dd>
                     <dt class="col-sm-4">NetBIOS</dt><dd class="col-sm-8">{{ $rede->netbios ?: '—' }}</dd>

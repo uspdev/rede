@@ -7,7 +7,8 @@
     </div>
     <div class="card-body">
         <h2 class="h6">Gerar configuração</h2>
-        <p class="small text-muted mb-2">Redes marcadas para o DHCP, com IP fixo para cada equipamento (MAC address).</p>
+        <p class="small text-muted mb-2">Redes marcadas para o DHCP, com IP fixo para cada equipamento (MAC address).
+            As redes são agrupadas em shared-networks pela VLAN (<code>vlan1084</code>...): um equipamento só recebe IP na VLAN da sua rede.</p>
         <div class="d-flex gap-2 mb-2">
             <a href="{{ route('config.dhcpd') }}" target="_blank" class="btn btn-success"><i class="fas fa-file-alt"></i> dhcpd.conf (ISC)</a>
             <a href="{{ route('config.kea') }}" target="_blank" class="btn btn-info"><i class="fas fa-file-code"></i> Kea (JSON)</a>
@@ -27,11 +28,6 @@
                 <label class="form-label" for="dhcp_global">Parâmetros globais do dhcpd.conf</label>
                 <textarea class="form-control text-monospace" id="dhcp_global" name="dhcp_global" rows="6">{{ old('dhcp_global', $dhcpGlobal) }}</textarea>
                 <small class="text-muted">Usado só no dhcpd.conf.</small>
-            </div>
-            <div class="mb-3">
-                <label class="form-label" for="shared_network">shared-networks (além da default)</label>
-                <input type="text" class="form-control" id="shared_network" name="shared_network" value="{{ old('shared_network', $sharedNetwork) }}" placeholder="labs, externos">
-                <small class="text-muted">Por padrão todas as subnets ficam na shared-network <code>default</code>. Separe as outras por vírgula.</small>
             </div>
             <div class="mb-3">
                 <label class="form-label" for="kea_global">Configuração global do Kea (JSON)</label>

@@ -30,7 +30,9 @@
                 </div>
                 <div class="col-md-2">
                     <label class="form-label" for="vlan">VLAN</label>
-                    <input type="number" class="form-control" id="vlan" name="vlan" min="1" max="4094" value="{{ old('vlan', $rede->vlan) }}" placeholder="1587">
+                    <input type="number" class="form-control @error('vlan') is-invalid @enderror" id="vlan" name="vlan" min="1" max="4094" value="{{ old('vlan', $rede->vlan) }}" placeholder="1587">
+                    @error('vlan')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                    <small class="text-muted">Obrigatória no DHCP: redes da mesma VLAN ficam na mesma shared-network.</small>
                 </div>
             </div>
 
@@ -52,14 +54,6 @@
                     <div class="col-md-2">
                         <label class="form-label" for="ad_domain">Domínio (AD)</label>
                         <input type="text" class="form-control" id="ad_domain" name="ad_domain" value="{{ old('ad_domain', $rede->ad_domain) }}" placeholder="mydomain.usp.br">
-                    </div>
-                    <div class="col-md-2">
-                        <label class="form-label" for="shared_network">shared-network *</label>
-                        <select class="form-select" id="shared_network" name="shared_network" required>
-                            @foreach($sharedNetworks as $sn)
-                                <option value="{{ $sn }}" @selected(old('shared_network', $rede->shared_network ?: 'default') === $sn)>{{ $sn }}</option>
-                            @endforeach
-                        </select>
                     </div>
                     <div class="col-md-12">
                         <label class="form-label" for="dhcpd_subnet_options">Opções extras da subnet (dhcpd.conf)</label>
