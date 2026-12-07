@@ -22,7 +22,9 @@ class TipoPortaSwitchRequest extends FormRequest
                 Rule::unique('tipo_portas_switch')->ignore($this->route('tipoPortaSwitch')),
             ],
             'cor' => ['nullable', 'string', 'hex_color'],
-            'vlan' => ['nullable', 'integer', 'between:1,4094'],
+            'rede_untagged_id' => ['nullable', 'integer', 'exists:redes,id'],
+            'redes_tagged' => ['nullable', 'array'],
+            'redes_tagged.*' => ['integer', 'distinct', 'exists:redes,id', 'different:rede_untagged_id'],
         ];
     }
 
@@ -32,8 +34,9 @@ class TipoPortaSwitchRequest extends FormRequest
             'nome.required' => 'O nome do tipo de porta é obrigatório',
             'nome.max' => 'O nome não pode ter mais que 255 caracteres',
             'nome.unique' => 'Já existe um tipo de porta de switch com este nome',
-            'vlan.integer' => 'A VLAN deve ser um número',
-            'vlan.between' => 'A VLAN deve estar entre 1 e 4094',
+            'rede_untagged_id.exists' => 'A rede untagged escolhida não existe',
+            'redes_tagged.*.exists' => 'Uma das redes tagged escolhidas não existe',
+            'redes_tagged.*.different' => 'A rede untagged não pode ser também tagged',
         ];
     }
 }

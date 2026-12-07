@@ -59,7 +59,7 @@ class NetworkSwitchController extends Controller
             'conexoesPorPorta' => $conexoes->keyBy('porta_switch'),
             'vinculos' => $vinculos,
             'patchPanelsParaConectar' => $this->patchPanelsParaConectar($switch),
-            'tiposPortaSwitch' => TipoPortaSwitch::orderBy('nome')->get(),
+            'tiposPortaSwitch' => TipoPortaSwitch::with('redes')->orderBy('nome')->get(),
             'tiposPorPorta' => $switch->portasSwitch()->pluck('tipo_porta_switch_id', 'porta'),
         ]);
     }
@@ -123,7 +123,7 @@ class NetworkSwitchController extends Controller
             ['tipo_porta_switch_id' => $dados['tipo_porta_switch_id'], 'user_id' => auth()->id()]
         );
 
-        return response()->json(['success' => true, 'tipo' => $portaSwitch->tipo()->first(['id', 'nome', 'cor', 'vlan'])]);
+        return response()->json(['success' => true, 'tipo' => $portaSwitch->tipo()->first(['id', 'nome', 'cor'])]);
     }
 
     /**

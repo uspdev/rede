@@ -129,10 +129,10 @@ class RackController extends Controller
     private function dadosConferencia(Rack $rack): array
     {
         $patchPanels = $rack->patchPanels()->get();
-        $switches = $rack->networkSwitches()->with('modeloSwitch', 'portasSwitch.tipo')->get();
+        $switches = $rack->networkSwitches()->with('modeloSwitch', 'portasSwitch.tipo.redes')->get();
 
         // Conexões que envolvem este rack (dos dois lados)
-        $conexoes = Conexao::with('networkSwitch.portasSwitch.tipo', 'patchPanel.rack')
+        $conexoes = Conexao::with('networkSwitch.portasSwitch.tipo.redes', 'patchPanel.rack')
             ->where(fn ($q) => $q->whereIn('network_switch_id', $switches->pluck('id'))
                 ->orWhereIn('patch_panel_id', $patchPanels->pluck('id')))
             ->get();

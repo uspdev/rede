@@ -17,7 +17,7 @@
     $salasPredio = \App\Models\Sala::where('predio_id', $rack->predio_id)->orderBy('nome')->get(['id', 'nome', 'descricao']);
     $tiposPortaForm = \App\Models\TipoPorta::orderBy('nome')->get(['id', 'nome', 'cor']);
     // Para o formulário de tipo da porta do switch
-    $tiposPortaSwitchForm = \App\Models\TipoPortaSwitch::orderBy('nome')->get(['id', 'nome', 'cor', 'vlan']);
+    $tiposPortaSwitchForm = \App\Models\TipoPortaSwitch::with('redes')->orderBy('nome')->get();
 @endphp
 
 <style>
@@ -225,7 +225,7 @@
                 <div class="pm-tipos" id="ps-tipos">
                     <button type="button" data-id=""><i style="background: transparent;"></i>Sem tipo</button>
                     @foreach($tiposPortaSwitchForm as $tipo)
-                        <button type="button" data-id="{{ $tipo->id }}"><i style="background: {{ $tipo->cor ?: 'transparent' }};"></i>{{ $tipo->nome }}@if($tipo->vlan) · VLAN {{ $tipo->vlan }}@endif</button>
+                        <button type="button" data-id="{{ $tipo->id }}"><i style="background: {{ $tipo->cor ?: 'transparent' }};"></i>{{ $tipo->nome }}@if($tipo->vlan_resumo) · {{ $tipo->vlan_resumo }}@endif</button>
                     @endforeach
                 </div>
                 @if($tiposPortaSwitchForm->isEmpty())

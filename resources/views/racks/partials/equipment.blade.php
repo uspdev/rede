@@ -1,5 +1,5 @@
 @php
-    $switchesDesenho = $rack->networkSwitches()->with('modeloSwitch', 'portasSwitch.tipo')->withCount('conexoes')->get();
+    $switchesDesenho = $rack->networkSwitches()->with('modeloSwitch', 'portasSwitch.tipo.redes')->withCount('conexoes')->get();
 
     /**
      * Calcula a posição (linha/coluna) de cada porta no painel frontal.
@@ -140,7 +140,7 @@
                                                  data-tip="{{ $switch->hostname }} · porta {{ $p['porta'] }}"
                                                  data-tipo-id="{{ $tipoSw?->id }}"
                                                  data-tipo-cor="{{ $tipoSw?->cor }}"
-                                                 data-tipo-nome="{{ $tipoSw ? $tipoSw->nome . ($tipoSw->vlan ? ' · VLAN ' . $tipoSw->vlan : '') : '' }}">
+                                                 data-tipo-nome="{{ $tipoSw ? $tipoSw->nome . ($tipoSw->vlan_resumo ? ' · ' . $tipoSw->vlan_resumo : '') : '' }}">
                                                 <span class="sw-num"><i></i>{{ $p['porta'] }}</span>
                                                 <span class="sw-jack"></span>
                                                 <span class="sw-tipo" style="background: {{ $tipoSw?->cor ?: 'transparent' }};"></span>
@@ -190,7 +190,7 @@
         </span>
         @foreach($switchesDesenho->flatMap->portasSwitch->pluck('tipo')->filter()->unique('id')->sortBy('nome') as $t)
             <span class="net-legend-item">
-                <span class="net-swatch" style="background: {{ $t->cor ?: 'transparent' }}; height: 6px;"></span>{{ $t->nome }}@if($t->vlan) (VLAN {{ $t->vlan }})@endif
+                <span class="net-swatch" style="background: {{ $t->cor ?: 'transparent' }}; height: 6px;"></span>{{ $t->nome }}@if($t->vlan_resumo) ({{ $t->vlan_resumo }})@endif
             </span>
         @endforeach
     </div>

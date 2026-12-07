@@ -964,7 +964,7 @@
         $('wf-editor').style.display = ap ? '' : 'none';
         if (ap) {
             $('ed-titulo').textContent = ap.nome;
-            $('ed-tipo').textContent = [TIPOS[ap.tipo] ? TIPOS[ap.tipo].nome : '', ap.patrimonio ? 'Pat. ' + ap.patrimonio : ''].filter(Boolean).join(' · ');
+            $('ed-tipo').textContent = [TIPOS[ap.tipo] ? TIPOS[ap.tipo].nome : '', ap.ip ? 'IP ' + ap.ip : '', ap.patrimonio && ap.mac ? ap.mac : ''].filter(Boolean).join(' · ');
             $('ed-editar').href = `${URL_EDITAR}/${ap.id}/edit`;
             document.querySelectorAll('input[name=ed-montagem]').forEach(r => r.checked = r.value === ap.montagem);
             $('ed-azimute').value = ap.azimute || 0;

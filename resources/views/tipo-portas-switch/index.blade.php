@@ -26,7 +26,8 @@
                         <tr>
                             <th>Nome</th>
                             <th>Cor</th>
-                            <th>VLAN</th>
+                            <th>Rede untagged</th>
+                            <th>Redes tagged</th>
                             <th>Portas</th>
                             <th width="150px">Ações</th>
                         </tr>
@@ -43,7 +44,20 @@
                                     <span class="text-muted">—</span>
                                 @endif
                             </td>
-                            <td>{{ $tipo->vlan ?? '—' }}</td>
+                            <td>
+                                @if($u = $tipo->rede_untagged)
+                                    {{ $u->nome }}@if($u->vlan) <small class="text-muted">(VLAN {{ $u->vlan }})</small>@endif
+                                @else
+                                    <span class="text-muted">—</span>
+                                @endif
+                            </td>
+                            <td>
+                                @forelse($tipo->redes_tagged as $r)
+                                    <div>{{ $r->nome }}@if($r->vlan) <small class="text-muted">(VLAN {{ $r->vlan }})</small>@endif</div>
+                                @empty
+                                    <span class="text-muted">—</span>
+                                @endforelse
+                            </td>
                             <td>{{ $tipo->portas_count }}</td>
                             <td>
                                 <div class="btn-group">

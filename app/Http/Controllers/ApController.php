@@ -4,11 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\ApRequest;
 use App\Models\Ap;
-use App\Models\Conexao;
-use App\Models\NetworkSwitch;
-use App\Models\PatchPanel;
-use App\Models\PatchPanelSala;
-use App\Models\Planta;
+use App\Models\Equipamento;
 use App\Models\Predio;
 use App\Models\TipoAp;
 use Illuminate\Http\Request;
@@ -22,7 +18,7 @@ class ApController extends Controller
     {
         Gate::authorize('admin');
 
-        $aps = $predio->aps()->with('tipo', 'planta', 'patchPanel.rack', 'networkSwitch')->orderBy('nome')->get();
+        $aps = $predio->aps()->with('tipo', 'planta', 'equipamento')->get()->sortBy('nome', SORT_NATURAL)->values();
 
         return view('aps.index', [
             'predio' => $predio,
@@ -32,13 +28,14 @@ class ApController extends Controller
         ]);
     }
 
-    public function create(Predio $predio)
+    public function create(Request $request, Predio $predio)
     {
         Gate::authorize('admin');
+        // vindo da página do tipo de AP, já chega com o tipo e o equipamento escolhidos
         return view('aps.form', $this->dadosFormulario($predio, new Ap([
             'montagem' => 'teto', 'altura' => 2.8, 'azimute' => 0, 'ajuste_potencia' => 0,
-            'tipo_ap_id' => TipoAp::orderBy('id')->value('id'),
-            'nome' => 'AP-' . str_pad((string) ($predio->aps()->count() + 1), 2, '0', STR_PAD_LEFT),
+            'tipo_ap_id' => $request->integer('tipo_ap_id') ?: TipoAp::orderBy('id')->value('id'),
+            'equipamento_id' => $request->integer('equipamento_id') ?: null,
         ])));
     }
 
@@ -68,8 +65,9 @@ class ApController extends Controller
     {
         Gate::authorize('admin');
         $predioId = $ap->predio_id;
+        $nome = $ap->nome;
         $ap->delete();
-        session()->flash('alert-success', "AP {$ap->nome} removido.");
+        session()->flash('alert-success', "AP {$nome} removido (o equipamento continua cadastrado).");
         return redirect()->route('predios.wifi', ['predio' => $predioId]);
     }
 
@@ -107,31 +105,29 @@ class ApController extends Controller
 
     private function dadosFormulario(Predio $predio, Ap $ap): array
     {
-        $patchPanels = PatchPanel::with('rack.telecomRoom')
-            ->whereHas('rack', fn ($q) => $q->where('predio_id', $predio->id))
-            ->get()
-            ->sortBy(fn ($pp) => ($pp->rack->telecomRoom?->nome ?? '') . '|' . $pp->rack->nome . '|' . $pp->nome);
-        $switches = NetworkSwitch::with('rack.telecomRoom', 'modeloSwitch')
-            ->whereHas('rack', fn ($q) => $q->where('predio_id', $predio->id))
-            ->get()
-            ->sortBy(fn ($sw) => ($sw->rack->telecomRoom?->nome ?? '') . '|' . $sw->rack->nome . '|' . $sw->hostname);
+        $tipos = TipoAp::with('redes')->orderBy('fabricante')->orderBy('nome')->get();
 
-        // patch cords e salas das portas dos patch panels do prédio (para preencher o switch sozinho)
-        $cabos = Conexao::with('networkSwitch')->whereIn('patch_panel_id', $patchPanels->pluck('id'))->get()
-            ->mapWithKeys(fn ($c) => [$c->patch_panel_id . ':' . $c->porta_patch_panel => [
-                'sw' => $c->network_switch_id, 'porta' => $c->porta_switch, 'nome' => $c->networkSwitch?->hostname,
-            ]]);
-        $salas = PatchPanelSala::with('sala')->whereIn('patch_panel_id', $patchPanels->pluck('id'))->get()
-            ->mapWithKeys(fn ($v) => [$v->patch_panel_id . ':' . $v->porta => $v->sala?->nome]);
+        // tipos de AP de cada rede
+        $tiposPorRede = [];
+        foreach ($tipos as $tipo) {
+            foreach ($tipo->redes as $rede) {
+                $tiposPorRede[$rede->id][] = $tipo->id;
+            }
+        }
+
+        // equipamentos dessas redes que ainda não são AP (mais o do próprio AP)
+        $equipamentos = Equipamento::whereIn('rede_id', array_keys($tiposPorRede))
+            ->where(fn ($q) => $q->whereDoesntHave('ap')->orWhere('id', $ap->equipamento_id))
+            ->get()
+            ->each(fn ($e) => $e->tipos_ap = $tiposPorRede[$e->rede_id] ?? [])
+            ->sortBy('rotulo', SORT_NATURAL)
+            ->values();
 
         return [
             'predio' => $predio,
             'ap' => $ap,
-            'tipos' => TipoAp::orderBy('fabricante')->orderBy('nome')->get(),
-            'patchPanels' => $patchPanels,
-            'switches' => $switches,
-            'cabos' => $cabos,
-            'salasPortas' => $salas,
+            'tipos' => $tipos,
+            'equipamentos' => $equipamentos,
         ];
     }
 }

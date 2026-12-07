@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Rede;
 use App\Models\TipoPortaSwitch;
 use App\Http\Requests\TipoPortaSwitchRequest;
 use Illuminate\Support\Facades\Gate;
@@ -12,20 +13,24 @@ class TipoPortaSwitchController extends Controller
     {
         Gate::authorize('admin');
         return view('tipo-portas-switch.index', [
-            'tipos' => TipoPortaSwitch::withCount('portas')->orderBy('nome')->get(),
+            'tipos' => TipoPortaSwitch::with('redes')->withCount('portas')->orderBy('nome')->get(),
         ]);
     }
 
     public function create()
     {
         Gate::authorize('admin');
-        return view('tipo-portas-switch.form', ['tipo' => new TipoPortaSwitch()]);
+        return view('tipo-portas-switch.form', [
+            'tipo' => new TipoPortaSwitch(),
+            'redes' => Rede::orderBy('nome')->get(),
+        ]);
     }
 
     public function store(TipoPortaSwitchRequest $request)
     {
         Gate::authorize('admin');
-        TipoPortaSwitch::create($request->validated() + ['user_id' => auth()->id()]);
+        $tipo = TipoPortaSwitch::create($request->safe()->only(['nome', 'cor']) + ['user_id' => auth()->id()]);
+        $tipo->sincronizarRedes($request->validated('rede_untagged_id'), $request->validated('redes_tagged') ?? []);
         session()->flash('alert-success', 'Tipo de porta de switch criado com sucesso!');
         return redirect()->route('tipo-portas-switch.index');
     }
@@ -33,13 +38,17 @@ class TipoPortaSwitchController extends Controller
     public function edit(TipoPortaSwitch $tipoPortaSwitch)
     {
         Gate::authorize('admin');
-        return view('tipo-portas-switch.form', ['tipo' => $tipoPortaSwitch]);
+        return view('tipo-portas-switch.form', [
+            'tipo' => $tipoPortaSwitch->load('redes'),
+            'redes' => Rede::orderBy('nome')->get(),
+        ]);
     }
 
     public function update(TipoPortaSwitchRequest $request, TipoPortaSwitch $tipoPortaSwitch)
     {
         Gate::authorize('admin');
-        $tipoPortaSwitch->update($request->validated() + ['user_id' => auth()->id()]);
+        $tipoPortaSwitch->update($request->safe()->only(['nome', 'cor']) + ['user_id' => auth()->id()]);
+        $tipoPortaSwitch->sincronizarRedes($request->validated('rede_untagged_id'), $request->validated('redes_tagged') ?? []);
         session()->flash('alert-success', 'Tipo de porta de switch atualizado com sucesso!');
         return redirect()->route('tipo-portas-switch.index');
     }

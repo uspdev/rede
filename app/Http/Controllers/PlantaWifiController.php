@@ -68,7 +68,7 @@ class PlantaWifiController extends Controller
         $planta->load('predio');
 
         $aps = $planta->predio
-            ? $planta->predio->aps()->with('tipo')->orderBy('nome')->get()
+            ? $planta->predio->aps()->with('tipo', 'equipamento')->get()->sortBy('nome', SORT_NATURAL)->values()
             : collect();
 
         return view('plantas.wifi', [
@@ -99,7 +99,7 @@ class PlantaWifiController extends Controller
         return view('plantas.wifi', [
             'planta' => $planta,
             'viewBox' => $planta->viewBox(),
-            'aps' => $predio->aps()->with('tipo')->orderBy('nome')->get(),
+            'aps' => $predio->aps()->with('tipo', 'equipamento')->get()->sortBy('nome', SORT_NATURAL)->values(),
             'tipos' => TipoAp::all()->keyBy('id'),
             'config' => $planta->wifiConfig(),
             'publico' => true,

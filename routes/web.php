@@ -131,6 +131,7 @@ Route::put('/plantas/{planta}/escala', [PlantaWifiController::class, 'salvarEsca
 Route::get('/tipos-ap', [TipoApController::class, 'index'])->name('tipos-ap.index');
 Route::get('/tipos-ap/create', [TipoApController::class, 'create'])->name('tipos-ap.create');
 Route::post('/tipos-ap', [TipoApController::class, 'store'])->name('tipos-ap.store');
+Route::get('/tipos-ap/{tipoAp}', [TipoApController::class, 'show'])->name('tipos-ap.show');
 Route::get('/tipos-ap/{tipoAp}/edit', [TipoApController::class, 'edit'])->name('tipos-ap.edit');
 Route::put('/tipos-ap/{tipoAp}', [TipoApController::class, 'update'])->name('tipos-ap.update');
 Route::delete('/tipos-ap/{tipoAp}', [TipoApController::class, 'destroy'])->name('tipos-ap.destroy');

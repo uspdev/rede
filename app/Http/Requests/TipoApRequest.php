@@ -25,6 +25,8 @@ class TipoApRequest extends FormRequest
             'sensibilidade_2g' => 'required|numeric|between:-110,-50',
             'sensibilidade_5g' => 'required|numeric|between:-110,-50',
             'observacao' => 'nullable|string|max:2000',
+            'redes' => 'nullable|array',
+            'redes.*' => 'integer|distinct|exists:redes,id',
         ];
     }
 

@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\TipoApRequest;
+use App\Models\Ap;
+use App\Models\Rede;
 use App\Models\TipoAp;
 use Illuminate\Support\Facades\Gate;
 
@@ -12,7 +14,7 @@ class TipoApController extends Controller
     {
         Gate::authorize('admin');
         return view('tipos-ap.index', [
-            'tipos' => TipoAp::withCount('aps')->orderBy('fabricante')->orderBy('nome')->get(),
+            'tipos' => TipoAp::with('redes')->withCount('aps')->orderBy('fabricante')->orderBy('nome')->get(),
         ]);
     }
 
@@ -20,13 +22,14 @@ class TipoApController extends Controller
     {
         Gate::authorize('admin');
         // novo tipo já vem com os parâmetros do RUCKUS R650
-        return view('tipos-ap.form', ['tipo' => new TipoAp(TipoAp::PADRAO_R650)]);
+        return view('tipos-ap.form', ['tipo' => new TipoAp(TipoAp::PADRAO_R650), 'redes' => Rede::orderBy('nome')->get()]);
     }
 
     public function store(TipoApRequest $request)
     {
         Gate::authorize('admin');
-        TipoAp::create($request->validated() + ['user_id' => auth()->id()]);
+        $tipo = TipoAp::create($request->safe()->except('redes') + ['user_id' => auth()->id()]);
+        $tipo->redes()->sync($request->validated('redes') ?? []);
         session()->flash('alert-success', 'Tipo de AP cadastrado com sucesso!');
         return redirect()->route('tipos-ap.index');
     }
@@ -34,13 +37,36 @@ class TipoApController extends Controller
     public function edit(TipoAp $tipoAp)
     {
         Gate::authorize('admin');
-        return view('tipos-ap.form', ['tipo' => $tipoAp]);
+        return view('tipos-ap.form', ['tipo' => $tipoAp->load('redes'), 'redes' => Rede::orderBy('nome')->get()]);
+    }
+
+    /**
+     * Equipamentos das redes do tipo: os que já são AP (prédio e planta) e os que faltam cadastrar.
+     */
+    public function show(TipoAp $tipoAp)
+    {
+        Gate::authorize('admin');
+
+        $equipamentos = $tipoAp->equipamentos()
+            ->with('rede', 'ap.predio', 'ap.planta', 'ap.tipo')
+            ->get()
+            ->sortBy([fn ($a, $b) => (bool) $a->ap <=> (bool) $b->ap, fn ($a, $b) => strnatcmp($a->rotulo, $b->rotulo)])
+            ->values();
+
+        return view('tipos-ap.show', [
+            'tipo' => $tipoAp->load('redes'),
+            'equipamentos' => $equipamentos,
+            // APs deste tipo cujo equipamento não está mais nas redes do tipo
+            'apsForaDasRedes' => $tipoAp->aps()->with('equipamento.rede', 'predio', 'planta')
+                ->whereNotIn('equipamento_id', $equipamentos->pluck('id'))->get(),
+        ]);
     }
 
     public function update(TipoApRequest $request, TipoAp $tipoAp)
     {
         Gate::authorize('admin');
-        $tipoAp->update($request->validated() + ['user_id' => auth()->id()]);
+        $tipoAp->update($request->safe()->except('redes') + ['user_id' => auth()->id()]);
+        $tipoAp->redes()->sync($request->validated('redes') ?? []);
         session()->flash('alert-success', 'Tipo de AP atualizado com sucesso!');
         return redirect()->route('tipos-ap.index');
     }

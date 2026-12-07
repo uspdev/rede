@@ -4,7 +4,6 @@
 @php
     $editando = $ap->exists;
     $acao = $editando ? route('aps.update', ['ap' => $ap]) : route('aps.store', ['predio' => $predio]);
-    $grupoTr = fn ($item) => ($item->rack->telecomRoom?->nome ? $item->rack->telecomRoom->nome . ' · ' : '') . 'Rack ' . $item->rack->nome;
 @endphp
 <div class="card">
     <div class="card-header bg-usp">
@@ -15,65 +14,33 @@
             @csrf
             @if($editando) @method('PUT') @endif
 
+            @php
+                $tipoAtual = (int) old('tipo_ap_id', $ap->tipo_ap_id);
+                $equipAtual = (int) old('equipamento_id', $ap->equipamento_id);
+            @endphp
             <div class="row g-3">
                 <div class="col-md-4">
-                    <label class="form-label" for="nome">Nome *</label>
-                    <input type="text" class="form-control" id="nome" name="nome" value="{{ old('nome', $ap->nome) }}" required>
-                </div>
-                <div class="col-md-3">
-                    <label class="form-label" for="patrimonio">Patrimônio</label>
-                    <input type="text" class="form-control" id="patrimonio" name="patrimonio" maxlength="30" placeholder="008.0874793"
-                           value="{{ old('patrimonio', $ap->patrimonio) }}" title="Identificação/patrimônio, normalmente no formato 008.0874793">
-                </div>
-                <div class="col-md-5">
                     <label class="form-label" for="tipo_ap_id">Tipo de AP *</label>
-                    <select class="form-select" id="tipo_ap_id" name="tipo_ap_id" required>
+                    <select class="form-select" id="tipo_ap_id" name="tipo_ap_id" required autocomplete="off">
                         @foreach($tipos as $tipo)
-                            <option value="{{ $tipo->id }}" @selected((int) old('tipo_ap_id', $ap->tipo_ap_id) === $tipo->id)>{{ $tipo->fabricante }} {{ $tipo->nome }}</option>
+                            <option value="{{ $tipo->id }}" @selected($tipoAtual === $tipo->id)>{{ $tipo->fabricante }} {{ $tipo->nome }}</option>
                         @endforeach
                     </select>
-                </div>
-            </div>
-
-            <h3 class="h6 mt-4 mb-2 border-bottom pb-1"><i class="fas fa-network-wired text-secondary"></i> Cabeamento</h3>
-            <div class="row g-3">
-                <div class="col-md-8">
-                    <label class="form-label" for="patch_panel_id">Patch panel</label>
-                    <select class="form-select" id="patch_panel_id" name="patch_panel_id">
-                        <option value="">— não informado —</option>
-                        @foreach($patchPanels->groupBy($grupoTr) as $grupo => $pps)
-                            <optgroup label="{{ $grupo }}">
-                                @foreach($pps as $pp)
-                                    <option value="{{ $pp->id }}" data-portas="{{ $pp->qtde_portas }}" @selected((int) old('patch_panel_id', $ap->patch_panel_id) === $pp->id)>{{ $pp->nome }} ({{ $pp->qtde_portas }} portas)</option>
-                                @endforeach
-                            </optgroup>
-                        @endforeach
-                    </select>
-                </div>
-                <div class="col-md-4">
-                    <label class="form-label" for="porta_patch_panel">Porta do patch panel</label>
-                    <input type="number" class="form-control" id="porta_patch_panel" name="porta_patch_panel" min="1" value="{{ old('porta_patch_panel', $ap->porta_patch_panel) }}">
-                    <div class="form-text" id="info-porta-pp"></div>
                 </div>
                 <div class="col-md-8">
-                    <label class="form-label" for="network_switch_id">Switch</label>
-                    <select class="form-select" id="network_switch_id" name="network_switch_id">
-                        <option value="">— pelo patch cord da porta / não informado —</option>
-                        @foreach($switches->groupBy($grupoTr) as $grupo => $sws)
-                            <optgroup label="{{ $grupo }}">
-                                @foreach($sws as $sw)
-                                    <option value="{{ $sw->id }}" @selected((int) old('network_switch_id', $ap->network_switch_id) === $sw->id)>{{ $sw->hostname }} ({{ (int) ($sw->modeloSwitch?->qtde_portas ?: 24) }} portas)</option>
-                                @endforeach
-                            </optgroup>
+                    <label class="form-label" for="equipamento_id">Equipamento *</label>
+                    <input type="search" class="form-control form-control-sm mb-1" id="filtro-equipamento" placeholder="Filtrar por patrimônio, MAC, IP ou local..." autocomplete="off">
+                    <select class="form-select" id="equipamento_id" name="equipamento_id" required autocomplete="off">
+                        <option value="">— escolha —</option>
+                        @foreach($equipamentos as $e)
+                            <option value="{{ $e->id }}" data-tipos="{{ implode(',', $e->tipos_ap) }}" @selected($equipAtual === $e->id)>
+                                {{ $e->rotulo }}{{ $e->patrimonio ? ' — ' . $e->macaddress : '' }}{{ $e->ip ? ' — ' . $e->ip : '' }}{{ $e->local ? ' — ' . $e->local : '' }}
+                            </option>
                         @endforeach
                     </select>
-                </div>
-                <div class="col-md-4">
-                    <label class="form-label" for="porta_switch">Porta do switch</label>
-                    <input type="number" class="form-control" id="porta_switch" name="porta_switch" min="1" value="{{ old('porta_switch', $ap->porta_switch) }}">
+                    <div class="form-text" id="info-equipamento">Equipamentos das redes do tipo de AP escolhido que ainda não são AP.</div>
                 </div>
             </div>
-            <div class="form-text">Se a porta do patch panel já tem patch cord para um switch, deixe o switch em branco: ele é preenchido pelo patch cord.</div>
 
             <h3 class="h6 mt-4 mb-2 border-bottom pb-1"><i class="fas fa-broadcast-tower text-secondary"></i> Rádio e instalação</h3>
             <div class="row g-3">
@@ -171,29 +138,29 @@
 @section('javascripts_bottom')
 <script>
 (function () {
-    const CABOS = @json($cabos);
-    const SALAS = @json($salasPortas);
-    const pp = document.getElementById('patch_panel_id');
-    const ppPorta = document.getElementById('porta_patch_panel');
-    const info = document.getElementById('info-porta-pp');
-    const sw = document.getElementById('network_switch_id');
-    const swPorta = document.getElementById('porta_switch');
-
-    // Mostra a sala e o patch cord da porta escolhida; preenche o switch pelo patch cord
-    function atualizar(preencher) {
-        const opt = pp.options[pp.selectedIndex];
-        ppPorta.max = opt && opt.dataset.portas ? opt.dataset.portas : '';
-        const chave = `${pp.value}:${ppPorta.value}`;
-        const cabo = CABOS[chave], sala = SALAS[chave];
-        const partes = [];
-        if (sala) partes.push(`Sala/ambiente: ${sala}`);
-        if (cabo) partes.push(`patch cord para ${cabo.nome}, porta ${cabo.porta}`);
-        info.textContent = pp.value && ppPorta.value ? (partes.join(' · ') || 'Porta sem sala e sem patch cord.') : '';
-        if (preencher && cabo) { sw.value = cabo.sw; swPorta.value = cabo.porta; }
+    // Só os equipamentos das redes do tipo escolhido (e que batem com o filtro)
+    const tipo = document.getElementById('tipo_ap_id');
+    const equip = document.getElementById('equipamento_id');
+    const filtro = document.getElementById('filtro-equipamento');
+    const info = document.getElementById('info-equipamento');
+    function filtrarEquipamentos() {
+        const q = filtro.value.trim().toLowerCase();
+        let visiveis = 0;
+        [...equip.options].forEach(o => {
+            if (!o.value) return;
+            const ok = o.dataset.tipos.split(',').includes(tipo.value) && (!q || o.textContent.toLowerCase().includes(q));
+            o.hidden = !ok;
+            o.disabled = !o.dataset.tipos.split(',').includes(tipo.value);
+            if (ok) visiveis++;
+        });
+        if (equip.selectedOptions[0]?.disabled) equip.value = '';
+        info.textContent = visiveis
+            ? `${visiveis} equipamento(s) disponível(is) nas redes deste tipo de AP.`
+            : 'Nenhum equipamento disponível: associe redes ao tipo de AP ou cadastre o equipamento na rede.';
     }
-    pp.addEventListener('change', () => atualizar(true));
-    ppPorta.addEventListener('input', () => atualizar(true));
-    atualizar(false);
+    tipo.addEventListener('change', filtrarEquipamentos);
+    filtro.addEventListener('input', filtrarEquipamentos);
+    filtrarEquipamentos();
 
     // Azimute só faz sentido com o AP na parede
     const az = document.getElementById('grupo-azimute');

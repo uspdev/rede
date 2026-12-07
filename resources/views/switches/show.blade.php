@@ -52,7 +52,7 @@
                         <select class="form-select form-select-sm" id="lote-tipo" style="min-width: 190px;" autocomplete="off">
                             <option value="">— remover tipo —</option>
                             @foreach($tiposPortaSwitch as $t)
-                                <option value="{{ $t->id }}">{{ $t->nome }}@if($t->vlan) (VLAN {{ $t->vlan }})@endif</option>
+                                <option value="{{ $t->id }}">{{ $t->nome }}@if($t->vlan_resumo) ({{ $t->vlan_resumo }})@endif</option>
                             @endforeach
                         </select>
                         <button type="button" class="btn btn-primary btn-sm text-nowrap" id="lote-aplicar" disabled
@@ -135,7 +135,7 @@
                                             <option value="">— sem tipo —</option>
                                             @foreach($tiposPortaSwitch as $t)
                                                 <option value="{{ $t->id }}" data-cor="{{ $t->cor }}" @selected($t->id == $tipoSwId)>
-                                                    {{ $t->nome }}@if($t->vlan) (VLAN {{ $t->vlan }})@endif
+                                                    {{ $t->nome }}@if($t->vlan_resumo) ({{ $t->vlan_resumo }})@endif
                                                 </option>
                                             @endforeach
                                         </select>

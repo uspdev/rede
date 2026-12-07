@@ -62,7 +62,7 @@
                             @if($c){{ $c->networkSwitch?->hostname }} · <strong>{{ $c->porta_switch }}</strong>@else<span class="vazio">não ligada</span>@endif
                         </td>
                         <td>
-                            @if($tSw)<span class="sw" style="background: {{ $cor($tSw->cor) }};"></span>{{ $tSw->nome }}@if($tSw->vlan) <small>(VLAN {{ $tSw->vlan }})</small>@endif @else<span class="vazio">—</span>@endif
+                            @if($tSw)<span class="sw" style="background: {{ $cor($tSw->cor) }};"></span>{{ $tSw->nome }}@if($tSw->vlan_resumo) <small>({{ $tSw->vlan_resumo }})</small>@endif @else<span class="vazio">—</span>@endif
                         </td>
                         <td class="ok"><i></i></td>
                         <td class="anot"></td>
@@ -100,7 +100,7 @@
                     <tr class="{{ !$t && !$c ? 'livre' : '' }}">
                         <td class="num">{{ $n }}</td>
                         <td>
-                            @if($t)<span class="sw" style="background: {{ $cor($t->cor) }};"></span>{{ $t->nome }}@if($t->vlan) <small>(VLAN {{ $t->vlan }})</small>@endif @else<span class="vazio">—</span>@endif
+                            @if($t)<span class="sw" style="background: {{ $cor($t->cor) }};"></span>{{ $t->nome }}@if($t->vlan_resumo) <small>({{ $t->vlan_resumo }})</small>@endif @else<span class="vazio">—</span>@endif
                         </td>
                         <td>
                             @if($c){{ $c->patchPanel?->nome }} · <strong>{{ $c->porta_patch_panel }}</strong>@if($c->patchPanel && $c->patchPanel->rack_id !== $rack->id) <small>(rack {{ $c->patchPanel->rack?->nome }})</small>@endif

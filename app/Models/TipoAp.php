@@ -58,6 +58,18 @@ class TipoAp extends Model
         return $this->hasMany(Ap::class);
     }
 
+    /** Redes onde ficam os equipamentos (APs) deste tipo */
+    public function redes()
+    {
+        return $this->belongsToMany(Rede::class, 'rede_tipo_ap')->withTimestamps()->orderBy('nome');
+    }
+
+    /** Equipamentos das redes deste tipo, que podem ser cadastrados como AP */
+    public function equipamentos()
+    {
+        return Equipamento::whereIn('rede_id', \DB::table('rede_tipo_ap')->where('tipo_ap_id', $this->id)->select('rede_id'));
+    }
+
     /** Parâmetros de rádio para o JavaScript do mapa de calor */
     public function paraJs(): array
     {

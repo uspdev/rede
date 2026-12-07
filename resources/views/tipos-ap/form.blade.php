@@ -33,6 +33,24 @@
                 </div>
             </div>
 
+            @php
+                $redesAtuais = collect(old('redes', $editando ? $tipo->redes->pluck('id')->all() : []))->map(fn ($id) => (int) $id);
+                $rotuloRede = fn ($r) => $r->nome . ($r->vlan ? ' — VLAN ' . $r->vlan : '') . ' — ' . $r->iprede . '/' . $r->cidr;
+            @endphp
+            <div class="mb-2 mt-3">
+                <label class="form-label">Redes dos APs</label>
+                <input type="search" class="form-control form-control-sm mb-2" id="filtro-redes" placeholder="Filtrar redes..." autocomplete="off">
+                <div class="border rounded p-2" style="max-height: 220px; overflow-y: auto;" id="lista-redes">
+                    @foreach($redes as $r)
+                        <div class="form-check" data-texto="{{ mb_strtolower($rotuloRede($r)) }}">
+                            <input class="form-check-input" type="checkbox" name="redes[]" value="{{ $r->id }}" id="rede-{{ $r->id }}" @checked($redesAtuais->contains($r->id))>
+                            <label class="form-check-label" for="rede-{{ $r->id }}">{{ $rotuloRede($r) }}</label>
+                        </div>
+                    @endforeach
+                </div>
+                <div class="form-text">Os APs deste tipo são escolhidos entre os equipamentos destas redes.</div>
+            </div>
+
             <table class="table table-sm align-middle mt-3">
                 <thead class="table-light">
                     <tr><th>Parâmetro</th><th style="width: 150px;">2,4 GHz</th><th style="width: 150px;">5 GHz</th></tr>
@@ -68,4 +86,16 @@
         </form>
     </div>
 </div>
+@endsection
+
+@section('javascripts_bottom')
+@parent
+<script>
+document.getElementById('filtro-redes').addEventListener('input', function () {
+    const q = this.value.trim().toLowerCase();
+    document.querySelectorAll('#lista-redes .form-check').forEach(d => {
+        d.style.display = !q || d.dataset.texto.includes(q) ? '' : 'none';
+    });
+});
+</script>
 @endsection

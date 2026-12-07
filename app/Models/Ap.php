@@ -5,7 +5,8 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 
 /**
- * Access point do prédio: cabeamento (porta do patch panel e do switch), canais e posição na planta.
+ * Access point do prédio. O AP é um equipamento (MAC/IP) de uma das redes do seu tipo;
+ * aqui ficam o prédio, a posição na planta, a instalação e o rádio.
  */
 class Ap extends Model
 {
@@ -15,10 +16,9 @@ class Ap extends Model
     public const AJUSTES_POTENCIA = [0 => 'Máxima', -3 => '−3 dB (metade)', -6 => '−6 dB', -9 => '−9 dB', -12 => '−12 dB', -15 => '−15 dB'];
 
     protected $fillable = [
-        'nome', 'patrimonio', 'tipo_ap_id', 'predio_id',
+        'equipamento_id', 'tipo_ap_id', 'predio_id',
         'planta_id', 'x', 'y', 'montagem', 'azimute', 'altura',
         'canal_2g', 'canal_5g', 'largura_2g', 'largura_5g', 'ajuste_potencia',
-        'patch_panel_id', 'porta_patch_panel', 'network_switch_id', 'porta_switch',
         'comentario', 'user_id',
     ];
 
@@ -26,7 +26,6 @@ class Ap extends Model
         'x' => 'float', 'y' => 'float', 'altura' => 'float', 'ajuste_potencia' => 'float',
         'azimute' => 'integer', 'canal_2g' => 'integer', 'canal_5g' => 'integer',
         'largura_2g' => 'integer', 'largura_5g' => 'integer',
-        'porta_patch_panel' => 'integer', 'porta_switch' => 'integer',
     ];
 
     public function tipo()
@@ -44,14 +43,15 @@ class Ap extends Model
         return $this->belongsTo(Planta::class);
     }
 
-    public function patchPanel()
+    public function equipamento()
     {
-        return $this->belongsTo(PatchPanel::class);
+        return $this->belongsTo(Equipamento::class);
     }
 
-    public function networkSwitch()
+    /** Nome de exibição: o patrimônio do equipamento ou, sem patrimônio, o MAC */
+    public function getNomeAttribute(): string
     {
-        return $this->belongsTo(NetworkSwitch::class);
+        return $this->equipamento?->rotulo ?? 'AP #' . $this->id;
     }
 
     public function posicionado(): bool
@@ -65,7 +65,9 @@ class Ap extends Model
         return [
             'id' => $this->id,
             'nome' => $this->nome,
-            'patrimonio' => $this->patrimonio,
+            'patrimonio' => $this->equipamento?->patrimonio,
+            'mac' => $this->equipamento?->macaddress,
+            'ip' => $this->equipamento?->ip,
             'tipo' => $this->tipo_ap_id,
             'planta' => $this->planta_id,
             'x' => $this->x,

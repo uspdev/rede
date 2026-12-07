@@ -48,13 +48,13 @@
                         <tr>
                             <th>AP</th><th>Tipo</th><th>Planta</th><th>Montagem</th>
                             <th class="text-center">Canal 2,4</th><th class="text-center">Canal 5</th>
-                            <th>Patch panel · porta</th><th>Switch · porta</th><th width="140px">Ações</th>
+                            <th>IP</th><th>MAC</th><th width="140px">Ações</th>
                         </tr>
                     </thead>
                     <tbody>
                         @foreach($aps as $ap)
                             <tr>
-                                <td><strong>{{ $ap->nome }}</strong>@if($ap->patrimonio)<br><small class="text-muted" title="Patrimônio">Pat. {{ $ap->patrimonio }}</small>@endif @if($ap->comentario)<br><small class="text-muted">{{ $ap->comentario }}</small>@endif</td>
+                                <td><strong><a href="{{ route('equipamentos.show', ['equipamento' => $ap->equipamento_id]) }}" title="Ver equipamento">{{ $ap->nome }}</a></strong>@if($ap->equipamento?->local)<br><small class="text-muted">{{ $ap->equipamento->local }}</small>@endif @if($ap->comentario)<br><small class="text-muted">{{ $ap->comentario }}</small>@endif</td>
                                 <td>{{ $ap->tipo?->fabricante }} {{ $ap->tipo?->nome }}</td>
                                 <td>
                                     @if($ap->posicionado())
@@ -66,8 +66,8 @@
                                 <td>{{ $ap->montagem === 'parede' ? 'Parede · ' . $ap->azimute . '°' : 'Teto' }}</td>
                                 <td class="text-center">{{ $ap->canal_2g === 0 ? 'Auto' : ($ap->canal_2g ?? '—') }}@if($ap->largura_2g)<br><small class="text-muted">{{ $ap->largura_2g }} MHz</small>@endif</td>
                                 <td class="text-center">{{ $ap->canal_5g === 0 ? 'Auto' : ($ap->canal_5g ?? '—') }}@if($ap->largura_5g)<br><small class="text-muted">{{ $ap->largura_5g }} MHz</small>@endif</td>
-                                <td>{!! $ap->patchPanel ? e($ap->patchPanel->rack?->nome . ' / ' . $ap->patchPanel->nome) . ' · <strong>' . $ap->porta_patch_panel . '</strong>' : '<span class="text-muted">—</span>' !!}</td>
-                                <td>{!! $ap->networkSwitch ? e($ap->networkSwitch->hostname) . ' · <strong>' . $ap->porta_switch . '</strong>' : '<span class="text-muted">—</span>' !!}</td>
+                                <td>{{ $ap->equipamento?->ip ?? '—' }}</td>
+                                <td><code>{{ $ap->equipamento?->macaddress }}</code></td>
                                 <td>
                                     <div class="d-flex gap-1">
                                         <a href="{{ route('aps.edit', ['ap' => $ap]) }}" class="btn btn-warning btn-sm">Editar</a>

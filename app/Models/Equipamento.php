@@ -49,6 +49,17 @@ class Equipamento extends Model implements Auditable
         return $aloca['danger'] ?: null;
     }
 
+    public function ap()
+    {
+        return $this->hasOne(Ap::class);
+    }
+
+    /** Patrimônio ou, sem patrimônio, o MAC */
+    public function getRotuloAttribute(): string
+    {
+        return $this->patrimonio ?: $this->macaddress;
+    }
+
     public function getVencidoAttribute(): bool
     {
         return $this->vencimento && $this->vencimento->isPast();

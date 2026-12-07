@@ -21,20 +21,29 @@
                             <th class="text-end">Potência 2,4 / 5 GHz</th>
                             <th class="text-end">Ganho</th>
                             <th class="text-end">Sensibilidade</th>
+                            <th>Redes</th>
                             <th class="text-end">APs</th>
-                            <th width="150px">Ações</th>
+                            <th width="230px">Ações</th>
                         </tr>
                     </thead>
                     <tbody>
                         @foreach($tipos as $tipo)
                             <tr>
-                                <td><strong>{{ $tipo->fabricante }} {{ $tipo->nome }}</strong></td>
+                                <td><a href="{{ route('tipos-ap.show', ['tipoAp' => $tipo]) }}"><strong>{{ $tipo->fabricante }} {{ $tipo->nome }}</strong></a></td>
                                 <td class="text-end">{{ $tipo->potencia_2g }} / {{ $tipo->potencia_5g }} dBm</td>
                                 <td class="text-end">{{ $tipo->ganho_2g }} / {{ $tipo->ganho_5g }} dBi</td>
                                 <td class="text-end">{{ $tipo->sensibilidade_2g }} / {{ $tipo->sensibilidade_5g }} dBm</td>
+                                <td>
+                                    @forelse($tipo->redes as $r)
+                                        <div>{{ $r->nome }}@if($r->vlan) <small class="text-muted">(VLAN {{ $r->vlan }})</small>@endif</div>
+                                    @empty
+                                        <span class="text-muted">—</span>
+                                    @endforelse
+                                </td>
                                 <td class="text-end">{{ $tipo->aps_count }}</td>
                                 <td>
                                     <div class="d-flex gap-1">
+                                        <a href="{{ route('tipos-ap.show', ['tipoAp' => $tipo]) }}" class="btn btn-outline-primary btn-sm">Ver APs</a>
                                         <a href="{{ route('tipos-ap.edit', ['tipoAp' => $tipo]) }}" class="btn btn-warning btn-sm">Editar</a>
                                         <form action="{{ route('tipos-ap.destroy', ['tipoAp' => $tipo]) }}" method="POST" class="d-inline">
                                             @csrf
