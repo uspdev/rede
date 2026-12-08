@@ -132,4 +132,26 @@ class PortaPatchPanelTest extends TestCase
 
         $this->assertDatabaseHas('patch_panel_sala', ['id' => $id, 'planta_id' => $planta->id, 'label_position' => 'left']);
     }
+
+    public function test_desvincula_porta_pela_tela_da_sala(): void
+    {
+        [$admin, $pp, $salas, $porta] = $this->cenario();
+        $sala = $salas[0];
+
+        PatchPanelSala::create([
+            'patch_panel_id' => $pp->id,
+            'sala_id' => $sala->id,
+            'porta' => $porta,
+            'user_id' => $admin->id,
+        ]);
+
+        $this->actingAs($admin)->get("/salas/{$sala->id}")
+            ->assertOk()->assertSee('Desvincular');
+
+        $this->actingAs($admin)
+            ->delete("/patch-panels/{$pp->id}/desvincular-sala/{$sala->id}?porta={$porta}", ['voltar' => 'sala'])
+            ->assertRedirect(route('salas.show', ['sala' => $sala]));
+
+        $this->assertFalse(PatchPanelSala::where('patch_panel_id', $pp->id)->where('porta', $porta)->exists());
+    }
 }

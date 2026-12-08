@@ -33,6 +33,7 @@
                             <th>Prédio</th>
                             <th>Porta</th>
                             <th>Tipo de Porta</th>
+                            <th class="text-end">Ações</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -51,6 +52,19 @@
                                 @else
                                     -
                                 @endif
+                            </td>
+                            <td class="text-end">
+                                <form method="POST"
+                                      action="{{ route('patch-panels.desvincular-sala', ['patchPanel' => $pp, 'sala' => $sala, 'porta' => $pp->pivot->porta]) }}"
+                                      class="d-inline"
+                                      onsubmit="return confirm('Desvincular a porta {{ $pp->rotuloPorta((int) $pp->pivot->porta) }} do patch panel {{ $pp->nome }} desta sala/ambiente? A marcação dela na planta, se houver, também será removida.');">
+                                    @csrf
+                                    @method('DELETE')
+                                    <input type="hidden" name="voltar" value="sala">
+                                    <button type="submit" class="btn btn-sm btn-outline-danger" title="Desvincular porta">
+                                        <i class="fas fa-unlink"></i> Desvincular
+                                    </button>
+                                </form>
                             </td>
                         </tr>
                         @endforeach

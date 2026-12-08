@@ -133,8 +133,17 @@ class PatchPanelController extends Controller
         Gate::authorize('admin');
         $porta = $request->query('porta');
 
-        PatchPanelSala::where('patch_panel_id', $patchPanel->id)->where('sala_id', $sala->id)->where('porta', $porta)->get()->each->delete();
-        session()->flash('alert-success', 'Porta desvinculada com sucesso!');
+        $removidos = PatchPanelSala::where('patch_panel_id', $patchPanel->id)->where('sala_id', $sala->id)->where('porta', $porta)->get()->each->delete()->count();
+
+        if ($removidos) {
+            session()->flash('alert-success', "Porta {$patchPanel->rotuloPorta((int) $porta)} do patch panel {$patchPanel->nome} desvinculada com sucesso!");
+        } else {
+            session()->flash('alert-danger', 'Vínculo não encontrado!');
+        }
+
+        if ($request->input('voltar') === 'sala') {
+            return redirect()->route('salas.show', ['sala' => $sala]);
+        }
         return redirect()->route('patch-panels.show', ['patchPanel' => $patchPanel]);
     }
 
