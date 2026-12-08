@@ -14,6 +14,14 @@ class IndexController extends Controller
             'telecomRooms.racks.networkSwitches' => fn ($q) => $q->orderBy('ordem'),
         ])->orderBy('nome')->get();
 
+        // TRs e racks em ordem natural (Favo 6, Favo 7 … Favo 10, Favo 12)
+        foreach ($predios as $predio) {
+            $predio->setRelation('telecomRooms', $predio->telecomRooms->sortBy('nome', SORT_NATURAL | SORT_FLAG_CASE)->values());
+            foreach ($predio->telecomRooms as $tr) {
+                $tr->setRelation('racks', $tr->racks->sortBy('nome', SORT_NATURAL | SORT_FLAG_CASE)->values());
+            }
+        }
+
         // Wi-Fi (público): prédios que têm planta, com as plantas e a quantidade de APs
         $prediosWifi = Predio::whereHas('plantas')
             ->with(['plantas' => fn ($q) => $q->orderBy('name')])

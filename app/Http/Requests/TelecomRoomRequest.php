@@ -12,6 +12,12 @@ class TelecomRoomRequest extends FormRequest
         return true;
     }
 
+    protected function prepareForValidation(): void
+    {
+        // checkbox: desmarcado não vem no formulário
+        $this->merge(['nome_no_ponto' => $this->boolean('nome_no_ponto')]);
+    }
+
     public function rules(): array
     {
         $tr = $this->route('telecomRoom');
@@ -26,6 +32,7 @@ class TelecomRoomRequest extends FormRequest
                 Rule::unique('telecom_rooms')->where('predio_id', $predioId)->ignore($tr),
             ],
             'descricao' => 'nullable|string',
+            'nome_no_ponto' => 'boolean',
         ];
     }
 

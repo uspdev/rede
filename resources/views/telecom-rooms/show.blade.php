@@ -21,8 +21,13 @@
     </div>
     <div class="card-body">
         @if($tr->descricao)
-            <p class="mb-3">{{ $tr->descricao }}</p>
+            <p class="mb-2">{{ $tr->descricao }}</p>
         @endif
+        <p class="small text-muted mb-3">
+            <i class="fas fa-tag"></i> Identificação dos pontos:
+            <code>{{ $tr->nome_no_ponto ? $tr->sigla . '-' : '' }}A-2-18</code>
+            ({{ $tr->nome_no_ponto ? 'com' : 'sem' }} o nome da TR)
+        </p>
 
         <div class="d-flex justify-content-between align-items-center mb-3">
             <h2 class="h5 mb-0">Racks ({{ $racks->count() }})</h2>

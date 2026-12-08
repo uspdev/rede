@@ -41,53 +41,62 @@
 <hr class="my-4">
 @endif
 
+<style>
+    .rk-home { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; margin-bottom: 8px; }
+    .rk-home .card { height: 100%; }
+    .rk-home .rk-tr { display: block; font-size: 11px; font-weight: 600; color: #6c757d; text-transform: none; line-height: 1.2;
+                      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .rk-home .rk-vazio { border: 1px dashed #cbd5e1; border-radius: .25rem; padding: 8px 12px; color: #6c757d; font-size: 13px; background: #fafbfc; }
+</style>
 @forelse($predios as $predio)
     <h4 class="mt-4 text-uppercase">Prédio: {{ $predio->nome }}</h4>
 
-    @forelse($predio->telecomRooms as $tr)
-    <h6 class="mt-2 text-muted"><i class="fas fa-door-closed"></i> Telecommunications Room: {{ $tr->nome }}</h6>
-    <div class="row">
-        @forelse($tr->racks as $rack)
-            <div class="col-md-3 mb-3">
-                <div class="card h-100">
-                    <div class="card-header bg-usp py-2 d-flex justify-content-between align-items-center">
-                        @can('admin')
-                            <a href="{{ route('racks.show', ['rack' => $rack]) }}" class="text-dark" title="Gerenciar o rack {{ $rack->nome }}">
-                                <strong>{{ $rack->nome }}</strong>
-                            </a>
-                            <a href="{{ route('racks.show', ['rack' => $rack]) }}" class="btn btn-light btn-sm py-0 px-2" title="Gerenciar o rack {{ $rack->nome }}">
-                                <i class="fas fa-cog"></i> Gerenciar
-                            </a>
-                        @else
-                            <strong class="text-dark">{{ $rack->nome }}</strong>
-                        @endcan
-                    </div>
-                    <ul class="list-group list-group-flush">
-                        @forelse($rack->networkSwitches as $switch)
-                            <li class="list-group-item py-1">
-                                @can('admin')
-                                    <a href="{{ route('switches.show', ['switch' => $switch]) }}">
-                                        {{ $switch->hostname }}
-                                    </a>
-                                @else
-                                    {{ $switch->hostname }}
-                                @endcan
-                            </li>
-                        @empty
-                            <li class="list-group-item py-1 text-muted">Sem switches</li>
-                        @endforelse
-                    </ul>
-                </div>
-            </div>
-        @empty
-            <div class="col-12">
-                <div class="alert alert-info">Nenhum rack nesta Telecommunications Room.</div>
-            </div>
-        @endforelse
-    </div>
-    @empty
+    @if($predio->telecomRooms->isEmpty())
         <div class="alert alert-info">Nenhuma Telecommunications Room cadastrada neste prédio.</div>
-    @endforelse
+    @else
+        {{-- racks lado a lado: acabaram os racks de uma TR, seguem os da próxima --}}
+        <div class="rk-home">
+            @foreach($predio->telecomRooms as $tr)
+                @forelse($tr->racks as $rack)
+                    <div class="card">
+                        <div class="card-header bg-usp py-2 d-flex justify-content-between align-items-center" style="gap: 8px;">
+                            <div style="min-width: 0;">
+                                <span class="rk-tr" title="Telecommunications Room: {{ $tr->nome }}"><i class="fas fa-door-closed"></i> {{ $tr->nome }}</span>
+                                @can('admin')
+                                    <a href="{{ route('racks.show', ['rack' => $rack]) }}" class="text-dark" title="Gerenciar o rack {{ $rack->nome }}"><strong>Rack {{ $rack->nome }}</strong></a>
+                                @else
+                                    <strong class="text-dark">Rack {{ $rack->nome }}</strong>
+                                @endcan
+                            </div>
+                            @can('admin')
+                                <a href="{{ route('racks.show', ['rack' => $rack]) }}" class="btn btn-light btn-sm py-0 px-2 flex-shrink-0" title="Gerenciar o rack {{ $rack->nome }}">
+                                    <i class="fas fa-cog"></i>
+                                </a>
+                            @endcan
+                        </div>
+                        <ul class="list-group list-group-flush">
+                            @forelse($rack->networkSwitches as $switch)
+                                <li class="list-group-item py-1">
+                                    @can('admin')
+                                        <a href="{{ route('switches.show', ['switch' => $switch]) }}">{{ $switch->hostname }}</a>
+                                    @else
+                                        {{ $switch->hostname }}
+                                    @endcan
+                                </li>
+                            @empty
+                                <li class="list-group-item py-1 text-muted">Sem switches</li>
+                            @endforelse
+                        </ul>
+                    </div>
+                @empty
+                    <div class="rk-vazio">
+                        <span class="rk-tr"><i class="fas fa-door-closed"></i> {{ $tr->nome }}</span>
+                        Nenhum rack nesta TR.
+                    </div>
+                @endforelse
+            @endforeach
+        </div>
+    @endif
 @empty
     <div class="alert alert-info">Nenhum prédio cadastrado ainda.</div>
 @endforelse

@@ -175,7 +175,7 @@ class PlantaController extends Controller
             ->values(); // Reindexa a coleção
 
         // Portas dos patch panels do prédio que ainda não têm sala vinculada
-        $patchPanelsPredio = PatchPanel::with('rack')
+        $patchPanelsPredio = PatchPanel::with('rack.telecomRoom')
             ->whereHas('rack', fn ($r) => $r->where('predio_id', $predio_id))
             ->get()
             ->sortBy([
@@ -193,7 +193,7 @@ class PlantaController extends Controller
                     $portasSemSala[] = [
                         'pp' => $pp->id,
                         'porta' => $porta,
-                        'nome' => ($pp->rack->nome ?? '') . '-' . $pp->nome . '-' . $porta,
+                        'nome' => $pp->rotuloPorta($porta),   // TR1-A-2-5
                     ];
                 }
             }

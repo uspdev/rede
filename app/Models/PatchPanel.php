@@ -65,12 +65,9 @@ class PatchPanel extends Model implements \OwenIt\Auditing\Contracts\Auditable
     /** Prefixo "TR1-A-2" (TR compacta: "TR-1"/"TR 1" → TR1, "Favo 10 - LISA" → Favo10; sem TR, começa no rack) */
     public function prefixoPortas(): string
     {
-        $tr = $this->rack?->telecomRoom?->nome;
-        if ($tr && preg_match('/^\s*([[:alpha:]]+)[\s\-_.]*(\d+[[:alpha:]]?)/u', $tr, $m)) {
-            $tr = $m[1] . $m[2];
-        } elseif ($tr) {
-            $tr = preg_replace('/\s+/', '', $tr);
-        }
+        // a TR entra só se ela estiver configurada para isso ("TR1-A-2-5" ou "A-2-5")
+        $sala = $this->rack?->telecomRoom;
+        $tr = $sala && $sala->nome_no_ponto ? $sala->sigla : null;
         $rack = trim((string) $this->rack?->nome);
         $pp = trim((string) $this->nome);
         return collect([$tr, $rack !== '' ? $rack : null, $pp !== '' ? $pp : null])->filter()->implode('-');
