@@ -16,6 +16,8 @@
     .predio-stat i { color: #1094ab; font-size: .8rem; }
     .predio-card .card-footer { background: transparent; }
     .predio-busca { max-width: 280px; }
+    .predio-cobertura { font-size: .8rem; color: #6c757d; }
+    .predio-cobertura .progress { height: 6px; }
 </style>
 
 <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
@@ -60,6 +62,26 @@
                             <a href="{{ route('predios.wifi', ['predio' => $predio]) }}" class="predio-stat" title="Wi-Fi: access points e cobertura">
                                 <i class="fas fa-wifi"></i><strong>{{ $predio->aps_count }}</strong><span>Wi-Fi (APs)</span>
                             </a>
+                        </div>
+                        @php
+                            $pct = $predio->portas_total ? round($predio->portas_na_planta * 100 / $predio->portas_total) : null;
+                            $cor = $pct === null ? 'secondary' : ($pct >= 90 ? 'success' : ($pct >= 50 ? 'warning' : 'danger'));
+                        @endphp
+                        <div class="predio-cobertura mt-3" title="Portas de patch panel do prédio marcadas em alguma planta">
+                            <div class="d-flex justify-content-between mb-1">
+                                <span><i class="fas fa-map-marker-alt"></i> Portas do patch panel na planta</span>
+                                @if($pct === null)
+                                    <span>sem portas</span>
+                                @else
+                                    <strong class="text-{{ $cor }}">{{ $pct }}%</strong>
+                                @endif
+                            </div>
+                            <div class="progress">
+                                <div class="progress-bar bg-{{ $cor }}" style="width: {{ $pct ?? 0 }}%"></div>
+                            </div>
+                            @if($pct !== null)
+                                <div class="text-end mt-1">{{ $predio->portas_na_planta }} de {{ $predio->portas_total }} portas</div>
+                            @endif
                         </div>
                     </div>
                     <div class="card-footer border-0 pt-0 d-flex justify-content-end gap-1">

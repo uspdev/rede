@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Predio;
 use App\Http\Requests\PredioRequest;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 
 class PredioController extends Controller
@@ -11,10 +12,24 @@ class PredioController extends Controller
     public function index()
     {
         Gate::authorize('admin');
+        // Portas de patch panel ocupadas (vinculadas a sala) por prédio do rack,
+        // e quantas delas já estão marcadas em alguma planta
+        $portas = DB::table('patch_panel_sala')
+            ->join('patch_panels', 'patch_panels.id', '=', 'patch_panel_sala.patch_panel_id')
+            ->join('racks', 'racks.id', '=', 'patch_panels.rack_id')
+            ->groupBy('racks.predio_id')
+            ->selectRaw('racks.predio_id, COUNT(*) as total, SUM(CASE WHEN patch_panel_sala.planta_id IS NOT NULL THEN 1 ELSE 0 END) as na_planta')
+            ->get()
+            ->keyBy('predio_id');
+
         return view('predios.index',[
             'predios' => Predio::withCount(['salas', 'plantas', 'telecomRooms', 'aps'])
                 ->orderBy('nome')
-                ->get(),
+                ->get()
+                ->each(function ($predio) use ($portas) {
+                    $predio->portas_total = (int) ($portas[$predio->id]->total ?? 0);
+                    $predio->portas_na_planta = (int) ($portas[$predio->id]->na_planta ?? 0);
+                }),
         ]);
     }
 
