@@ -57,7 +57,9 @@ class TipoApController extends Controller
     {
         Gate::authorize('admin');
 
+        // equipamentos das redes do tipo cujo tipo de AP cadastrado é este (ou ainda nenhum)
         $equipamentos = $tipoAp->equipamentos()
+            ->where(fn ($q) => $q->whereNull('tipo_ap_id')->orWhere('tipo_ap_id', $tipoAp->id))
             ->with('rede', 'ap.predio', 'ap.planta', 'ap.tipo')
             ->get()
             ->sortBy([fn ($a, $b) => (bool) $a->ap <=> (bool) $b->ap, fn ($a, $b) => strnatcmp($a->rotulo, $b->rotulo)])

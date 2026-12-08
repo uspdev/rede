@@ -221,7 +221,7 @@ class PatchPanelController extends Controller
             ]);
         }
 
-        session()->flash('alert-success', "Porta {$porta} do patch panel {$patchPanel->nome} salva.");
+        session()->flash('alert-success', "Porta {$patchPanel->rotuloPorta($porta)} salva.");
 
         return response()->json(['success' => true, 'id' => $vinculo->id, 'criado' => $criado]);
     }
@@ -238,7 +238,7 @@ class PatchPanelController extends Controller
         $removidos = $vinculos->count();
 
         if ($removidos) {
-            session()->flash('alert-success', "Porta {$porta} do patch panel {$patchPanel->nome} desvinculada.");
+            session()->flash('alert-success', "Porta {$patchPanel->rotuloPorta($porta)} desvinculada.");
         }
 
         return response()->json(['success' => true, 'removidos' => $removidos]);
@@ -290,7 +290,7 @@ class PatchPanelController extends Controller
             return compact('conexoes', 'salas');
         });
 
-        session()->flash('alert-success', "Patch panel {$patchPanel->nome} excluído, com {$totais['salas']} vínculo(s) com salas e {$totais['conexoes']} conexão(ões) com switches.");
+        session()->flash('alert-success', "Patch panel {$patchPanel->nome} excluído, com {$totais['salas']} vínculo(s) com salas e {$totais['conexoes']} patch cord(s) conectado(s) a switches.");
 
         return $rack
             ? redirect()->route('racks.show', ['rack' => $rack])

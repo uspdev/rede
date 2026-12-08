@@ -183,7 +183,7 @@
     <div class="net-legend" style="margin-top: 0;">
         <strong class="small">Switches — tipo de porta:</strong>
         <span class="net-legend-item">
-            <span class="net-legend-led" style="background: #2ecc71;"></span>Conectada a um patch panel
+            <span class="net-legend-led" style="background: #2ecc71;"></span>Conectada a um patch panel (patch cord)
         </span>
         <span class="net-legend-item">
             <span class="sw-poe" style="margin: 0;">PoE</span>Modelo com PoE

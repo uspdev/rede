@@ -21,7 +21,14 @@
                 <div class="secao-titulo">
                     <h2><i class="fas fa-door-closed text-secondary"></i> Telecommunications Rooms <span class="badge bg-secondary">{{ $trs->count() }}</span></h2>
                     <div class="d-flex gap-2">
-                        <a href="{{ route('predios.imprimir-racks', ['predio' => $predio]) }}" target="_blank" class="btn btn-outline-dark btn-sm" title="Folhas de conferência de todos os racks do prédio num documento só"><i class="fas fa-print"></i> Imprimir todos os racks</a>
+                        <div class="dropdown d-inline-block">
+                <button type="button" class="btn btn-light border btn-sm dropdown-toggle" data-toggle="dropdown" aria-expanded="false"><i class="fas fa-print"></i> Imprimir / PDF</button>
+                <div class="dropdown-menu dropdown-menu-right">
+                    <a class="dropdown-item" target="_blank" href="{{ route('predios.imprimir-racks', ['predio' => $predio]) }}"><i class="fas fa-server fa-fw text-muted"></i> Patch cords <small class="text-muted d-block ml-4">ligar patch panels nos switches (sem salas)</small></a>
+                    <a class="dropdown-item" target="_blank" href="{{ route('predios.imprimir-pontos', ['predio' => $predio]) }}"><i class="fas fa-door-open fa-fw text-muted"></i> Pontos nas salas <small class="text-muted d-block ml-4">achar os pontos, sala a sala</small></a>
+                    <a class="dropdown-item" target="_blank" href="{{ route('predios.imprimir-equipamentos', ['predio' => $predio]) }}"><i class="fas fa-desktop fa-fw text-muted"></i> Equipamentos nas salas <small class="text-muted d-block ml-4">o que está ligado em cada ponto</small></a>
+                </div>
+            </div>
                         @can('user')
                             <a href="{{ route('telecom-rooms.create', ['predio_id' => $predio->id]) }}" class="btn btn-success btn-sm"><i class="fas fa-plus"></i> Nova Telecommunications Room</a>
                         @endcan

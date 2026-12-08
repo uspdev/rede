@@ -48,7 +48,7 @@
                                     <select class="form-control form-control-sm sel-modelo" autocomplete="off">
                                         @if($opcoes->count() > 1)<option value="">Modelo...</option>@endif
                                         @foreach($opcoes as $m)
-                                            <option value="{{ $m->id }}">{{ $m->fabricante }} {{ $m->nome }}</option>
+                                            <option value="{{ $m->id }}" @selected($e->modelo_switch_id === $m->id)>{{ $m->fabricante }} {{ $m->nome }}</option>
                                         @endforeach
                                     </select>
                                 </td>
@@ -56,7 +56,7 @@
                                     <select class="form-control form-control-sm sel-rack" autocomplete="off">
                                         <option value="">Rack...</option>
                                         @foreach($racks as $rack)
-                                            <option value="{{ $rack->id }}">{{ $rack->predio?->nome }} · {{ $rack->telecomRoom?->nome ? $rack->telecomRoom->nome . ' · ' : '' }}{{ $rack->nome }}</option>
+                                            <option value="{{ $rack->id }}" @selected($e->rack_id === $rack->id)>{{ $rack->predio?->nome }} · {{ $rack->telecomRoom?->nome ? $rack->telecomRoom->nome . ' · ' : '' }}{{ $rack->nome }}</option>
                                         @endforeach
                                     </select>
                                 </td>
@@ -97,6 +97,7 @@
         const atualizar = () => btn.disabled = !(modelo.value && rack.value);
         modelo.addEventListener('change', atualizar);
         rack.addEventListener('change', atualizar);
+        atualizar();
         btn.addEventListener('click', () => {
             const p = new URLSearchParams({ modelo_switch_id: modelo.value, rack_id: rack.value, equipamento_id: btn.dataset.equipamento });
             window.location = `${CRIAR}?${p}`;

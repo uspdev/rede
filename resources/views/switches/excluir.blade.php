@@ -62,7 +62,7 @@
                                         <small class="text-muted">(rack {{ $conexao->patchPanel->rack->nome }})</small>
                                     @endif
                                 </td>
-                                <td>{{ $conexao->porta_patch_panel }}</td>
+                                <td><strong>{{ $conexao->rotuloPortaPP() }}</strong></td>
                                 <td>
                                     @if($vinculo?->sala)
                                         {{ $vinculo->sala->nome }}

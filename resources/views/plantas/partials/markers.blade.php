@@ -23,7 +23,7 @@
     @php
         $size = $marker->fontsize ?? 12;
         $labelPosition = $marker->label_position ?? 'right';
-        $nomeFormatado = optional(optional($marker->patchPanel)->rack)->nome . '-' . optional($marker->patchPanel)->nome . '-' . $marker->porta;
+        $nomeFormatado = $marker->rotulo;
 
         $tooltipText = !empty($marker->comentario) ? $nomeFormatado . ' — ' . $marker->comentario : $nomeFormatado;
 

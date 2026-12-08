@@ -55,8 +55,14 @@ class PatchPanelSala extends Pivot implements \OwenIt\Auditing\Contracts\Auditab
         return $this->belongsTo(Planta::class);
     }
 
+    /** Porta no formato TR1-A-2-5 */
+    public function getRotuloAttribute(): string
+    {
+        return $this->patchPanel ? $this->patchPanel->rotuloPorta((int) $this->porta) : "porta {$this->porta}";
+    }
+
     public function rotuloAuditoria(): string
     {
-        return 'Patch panel ' . ($this->patchPanel?->nome ?? '?') . ", porta {$this->porta}" . ($this->sala ? ' → ' . $this->sala->nome : '');
+        return 'Ponto ' . $this->rotulo . ($this->sala ? ' → ' . $this->sala->nome : '');
     }
 }

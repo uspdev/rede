@@ -67,7 +67,9 @@ class ModeloSwitchController extends Controller
             'modelo' => $modeloSwitch->load('redes'),
             'switches' => $switches,
             // equipamentos das redes do modelo que ainda não são switch de nenhum modelo
-            'semSwitch' => $modeloSwitch->equipamentos()->whereDoesntHave('networkSwitch')->with('rede')->get()
+            'semSwitch' => $modeloSwitch->equipamentos()->whereDoesntHave('networkSwitch')
+                ->where(fn ($q) => $q->whereNull('modelo_switch_id')->orWhere('modelo_switch_id', $modeloSwitch->id))
+                ->with('rede')->get()
                 ->sortBy(fn ($e) => $e->rotulo, SORT_NATURAL)->values(),
             'redesIds' => $modeloSwitch->redes->pluck('id'),
         ]);

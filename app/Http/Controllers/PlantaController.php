@@ -21,7 +21,7 @@ class PlantaController extends Controller
 
         $predio->load([
             'plantas.markers' => function ($query) {
-                $query->whereNotNull('x')->whereNotNull('y')->with(['patchPanel.rack', 'sala']);
+                $query->whereNotNull('x')->whereNotNull('y')->with(['patchPanel.rack.telecomRoom', 'sala']);
             },
             // Carrega apenas as salas que possuem marcação (x e y preenchidos)
             'plantas.salas' => function ($query) {
@@ -56,7 +56,7 @@ class PlantaController extends Controller
         Gate::authorize('admin');
 
         // Carrega e ordena os pontos marcados nesta planta
-        $pontos = PatchPanelSala::with(['patchPanel.rack', 'sala'])
+        $pontos = PatchPanelSala::with(['patchPanel.rack.telecomRoom', 'sala'])
             ->where('planta_id', $planta->id)
             ->get()
             ->sortBy([
@@ -122,7 +122,7 @@ class PlantaController extends Controller
         // Carrega os pontos visíveis ordenados por Sala e depois por Rack -> Patch Panel -> Porta
         $markers = PatchPanelSala::where('planta_id', $planta->id)
             ->where('visible', true)
-            ->with(['patchPanel.rack', 'sala', 'tipoPorta'])
+            ->with(['patchPanel.rack.telecomRoom', 'sala', 'tipoPorta'])
             ->get()
             ->sortBy([
                 fn ($a, $b) => (optional($a->sala)->nome ?? '') <=> (optional($b->sala)->nome ?? ''),
@@ -151,7 +151,7 @@ class PlantaController extends Controller
             ->get();
 
         // pontos já marcados na planta (com coordenadas x e y)
-        $markers = PatchPanelSala::with(['patchPanel.rack', 'sala'])
+        $markers = PatchPanelSala::with(['patchPanel.rack.telecomRoom', 'sala'])
             ->where('planta_id', $planta->id)
             ->whereNotNull('x')
             ->whereNotNull('y')
@@ -159,7 +159,7 @@ class PlantaController extends Controller
 
         // pontos do MESMO PRÉDIO que ainda estão sem coordenadas (x e y nulos):
         // pela sala vinculada ou pelo rack do patch panel
-        $pontosSemMarcacao = PatchPanelSala::with(['patchPanel.rack', 'sala', 'tipoPorta'])
+        $pontosSemMarcacao = PatchPanelSala::with(['patchPanel.rack.telecomRoom', 'sala', 'tipoPorta'])
             ->where(function ($q) use ($predio_id) {
                 $q->whereHas('sala', fn ($s) => $s->where('predio_id', $predio_id))
                   ->orWhereHas('patchPanel.rack', fn ($r) => $r->where('predio_id', $predio_id));
@@ -392,7 +392,7 @@ class PlantaController extends Controller
             ->where('visible', true)
             ->whereNotNull('x')
             ->whereNotNull('y')
-            ->with(['patchPanel.rack', 'sala', 'tipoPorta'])
+            ->with(['patchPanel.rack.telecomRoom', 'sala', 'tipoPorta'])
             ->get()
             ->sortBy([
                 fn ($a, $b) => (optional($a->sala)->nome ?? '') <=> (optional($b->sala)->nome ?? ''),

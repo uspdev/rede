@@ -51,6 +51,7 @@ class Conexao extends Model implements \OwenIt\Auditing\Contracts\Auditable
             'pp' => $this->patch_panel_id,
             'ppPorta' => $this->porta_patch_panel,
             'ppLabel' => $this->patchPanel?->nome,
+            'ppRotulo' => $this->rotuloPortaPP(),
         ];
     }
 
@@ -61,6 +62,12 @@ class Conexao extends Model implements \OwenIt\Auditing\Contracts\Auditable
 
     public function rotuloAuditoria(): string
     {
-        return 'Patch panel ' . ($this->patchPanel?->nome ?? '?') . ", porta {$this->porta_patch_panel} ↔ switch " . ($this->networkSwitch?->hostname ?? '?') . ", porta {$this->porta_switch}";
+        return 'Patch cord ' . $this->rotuloPortaPP() . ' ↔ switch ' . ($this->networkSwitch?->hostname ?? '?') . ", porta {$this->porta_switch}";
+    }
+
+    /** Porta do patch panel no formato TR1-A-2-5 */
+    public function rotuloPortaPP(): string
+    {
+        return $this->patchPanel ? $this->patchPanel->rotuloPorta((int) $this->porta_patch_panel) : "porta {$this->porta_patch_panel}";
     }
 }

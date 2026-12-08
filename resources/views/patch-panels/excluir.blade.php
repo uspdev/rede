@@ -27,16 +27,16 @@
 
         @if($totalVinculos === 0)
             <div class="alert alert-success mt-3 mb-4">
-                Este patch panel não tem nenhuma porta vinculada. Só o patch panel será excluído.
+                Este patch panel não tem nenhuma porta vinculada a sala nem conectada a switch. Só o patch panel será excluído.
             </div>
         @else
             <div class="alert alert-warning mt-3 mb-4">
                 <strong>Atenção:</strong> ao excluir este patch panel, também serão apagados
-                <strong>{{ $vinculosSalas->count() }}</strong> vínculo(s) com salas/ambientes
+                <strong>{{ $vinculosSalas->count() }}</strong> vínculo(s) de portas com salas/ambientes
                 @if($marcadosEmPlanta)
                     (<strong>{{ $marcadosEmPlanta }}</strong> marcado(s) em plantas, que somem das plantas)
                 @endif
-                e <strong>{{ $conexoes->count() }}</strong> conexão(ões) com switches.
+                e <strong>{{ $conexoes->count() }}</strong> patch cord(s) conectado(s) a switches.
                 Confira a lista abaixo. <strong>Não é possível desfazer.</strong>
             </div>
         @endif
@@ -58,7 +58,7 @@
                     <tbody>
                         @foreach($vinculosSalas as $vinculo)
                             <tr>
-                                <td><strong>{{ $vinculo->porta }}</strong></td>
+                                <td><strong>{{ $patchPanel->rotuloPorta((int) $vinculo->porta) }}</strong></td>
                                 <td>
                                     {{ $vinculo->sala->nome ?? '—' }}
                                     @if($vinculo->sala?->predio)
@@ -105,7 +105,7 @@
                     <tbody>
                         @foreach($conexoes as $conexao)
                             <tr>
-                                <td><strong>{{ $conexao->porta_patch_panel }}</strong></td>
+                                <td><strong>{{ $patchPanel->rotuloPorta((int) $conexao->porta_patch_panel) }}</strong></td>
                                 <td>
                                     {{ $conexao->networkSwitch->hostname ?? '—' }}
                                     @if($conexao->networkSwitch?->rack && $conexao->networkSwitch->rack_id !== $patchPanel->rack_id)
@@ -128,7 +128,7 @@
                 <label class="form-check-label" for="confirmo">
                     @if($totalVinculos)
                         Conferi a lista e quero excluir o patch panel <strong>{{ $patchPanel->nome }}</strong>
-                        com seus <strong>{{ $totalVinculos }}</strong> vínculo(s).
+                        com seus <strong>{{ $vinculosSalas->count() }}</strong> vínculo(s) com salas e <strong>{{ $conexoes->count() }}</strong> patch cord(s).
                     @else
                         Quero excluir o patch panel <strong>{{ $patchPanel->nome }}</strong>.
                     @endif

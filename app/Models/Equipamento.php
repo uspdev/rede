@@ -15,7 +15,7 @@ class Equipamento extends Model implements \OwenIt\Auditing\Contracts\Auditable
 
 
     protected $fillable = [
-        'patrimonio', 'descricao', 'macaddress', 'local', 'ativo',
+        'patrimonio', 'descricao', 'macaddress', 'local', 'ativo', 'modelo_switch_id', 'tipo_ap_id',
     ];
 
     protected $casts = [
@@ -36,6 +36,11 @@ class Equipamento extends Model implements \OwenIt\Auditing\Contracts\Auditable
                 $e->ativo = false;
                 $e->ip = null;
                 $e->rede_id = null;
+            }
+            // ligado no patch panel, a porta do switch vem do patch cord: não guarda as duas
+            if ($e->patch_panel_id) {
+                $e->network_switch_id = null;
+                $e->porta_switch = null;
             }
         });
     }
@@ -89,9 +94,79 @@ class Equipamento extends Model implements \OwenIt\Auditing\Contracts\Auditable
         return $aloca['danger'] ?: null;
     }
 
+    /** Modelo de switch: para equipamento de rede de switches (rede associada a um modelo) */
+    /** Tipo de AP (equipamento de rede de APs) */
+    public function tipoAp()
+    {
+        return $this->belongsTo(TipoAp::class);
+    }
+
+    /** Ids dos tipos de AP associados à rede (vazio: não é rede de APs) */
+    public static function tiposApDaRede($redeId): array
+    {
+        return $redeId ? \DB::table('rede_tipo_ap')->where('rede_id', $redeId)->pluck('tipo_ap_id')->map(fn ($id) => (int) $id)->all() : [];
+    }
+
+    /** Rack onde o equipamento fica (opcional). Para switch, o mesmo rack do switch. */
+    public function rack()
+    {
+        return $this->belongsTo(Rack::class);
+    }
+
+    public function modeloSwitch()
+    {
+        return $this->belongsTo(ModeloSwitch::class);
+    }
+
+    /** Ids dos modelos de switch que usam a rede (vazio = não é rede de switches) */
+    public static function modelosDaRede($redeId): array
+    {
+        return $redeId ? \DB::table('rede_modelo_switch')->where('rede_id', $redeId)->pluck('modelo_switch_id')->map(fn ($id) => (int) $id)->all() : [];
+    }
+
+    /** Quando o equipamento É um switch (cadastrado num rack) */
     public function networkSwitch()
     {
         return $this->hasOne(NetworkSwitch::class);
+    }
+
+    // ---- Ligação física: porta de patch panel (tomada) ou porta de switch direto
+
+    public function patchPanel()
+    {
+        return $this->belongsTo(PatchPanel::class);
+    }
+
+    /** Switch em que o equipamento está ligado DIRETO (sem patch panel) */
+    public function switchLigado()
+    {
+        return $this->belongsTo(NetworkSwitch::class, 'network_switch_id');
+    }
+
+    /** Patch cord da porta do patch panel onde o equipamento está (dá a porta do switch) */
+    public function conexaoDoPatchPanel(): ?Conexao
+    {
+        if (!$this->patch_panel_id || !$this->porta_patch_panel) {
+            return null;
+        }
+        return Conexao::with('networkSwitch')->where('patch_panel_id', $this->patch_panel_id)
+            ->where('porta_patch_panel', $this->porta_patch_panel)->first();
+    }
+
+    /**
+     * Onde o equipamento chega no switch: pelo patch cord da porta do patch panel ou direto.
+     * @return array{switch: ?NetworkSwitch, porta: ?int, via: ?string}  via: 'patch_panel' | 'direto' | null
+     */
+    public function portaSwitch(): array
+    {
+        if ($this->patch_panel_id) {
+            $c = $this->conexaoDoPatchPanel();
+            return ['switch' => $c?->networkSwitch, 'porta' => $c?->porta_switch, 'via' => $c ? 'patch_panel' : null];
+        }
+        if ($this->network_switch_id) {
+            return ['switch' => $this->switchLigado, 'porta' => $this->porta_switch, 'via' => 'direto'];
+        }
+        return ['switch' => null, 'porta' => null, 'via' => null];
     }
 
     public function ap()

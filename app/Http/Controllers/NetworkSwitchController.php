@@ -35,6 +35,7 @@ class NetworkSwitchController extends Controller
         $validated['ordem'] = NetworkSwitch::where('rack_id', $request->rack_id)->max('ordem') + 1;
 
         $switch = NetworkSwitch::create($validated);
+        $this->modeloNoEquipamento($switch);
 
         session()->flash('alert-success', 'Switch criado com sucesso!');
         return redirect()->route('racks.show', ['rack' => $switch->rack_id]);
@@ -52,8 +53,21 @@ class NetworkSwitchController extends Controller
             ->get()
             ->keyBy(fn ($v) => $v->patch_panel_id . ':' . $v->porta);
 
+        // equipamento em cada porta: ligado direto ou na porta do patch panel do patch cord
+        $equipamentosPorPorta = \App\Models\Equipamento::where('network_switch_id', $switch->id)->get()->keyBy('porta_switch');
+        $porPP = $conexoes->keyBy(fn ($c) => $c->patch_panel_id . ':' . $c->porta_patch_panel);
+        if ($porPP->isNotEmpty()) {
+            \App\Models\Equipamento::whereIn('patch_panel_id', $conexoes->pluck('patch_panel_id')->unique())->get()
+                ->each(function ($e) use ($porPP, $equipamentosPorPorta) {
+                    if ($c = $porPP->get($e->patch_panel_id . ':' . $e->porta_patch_panel)) {
+                        $equipamentosPorPorta->put($c->porta_switch, $e);
+                    }
+                });
+        }
+
         return view('switches.show', [
             'switch' => $switch,
+            'equipamentosPorPorta' => $equipamentosPorPorta,
             'conexoesPorPorta' => $conexoes->keyBy('porta_switch'),
             'vinculos' => $vinculos,
             'patchPanelsParaConectar' => $this->patchPanelsParaConectar($switch),
@@ -168,6 +182,24 @@ class NetworkSwitchController extends Controller
         return view('switches.form', $this->dadosFormulario($switch));
     }
 
+    /** O equipamento do switch fica com o mesmo modelo e rack (relacionamento nos dois sentidos) */
+    private function modeloNoEquipamento(NetworkSwitch $switch): void
+    {
+        $equipamento = $switch->fresh('equipamento')->equipamento;
+        if (!$equipamento) {
+            return;
+        }
+        if ($switch->modelo_switch_id) {
+            $equipamento->modelo_switch_id = $switch->modelo_switch_id;
+        }
+        if ($switch->rack_id) {
+            $equipamento->rack_id = $switch->rack_id;
+        }
+        if ($equipamento->isDirty()) {
+            $equipamento->save();
+        }
+    }
+
     /**
      * Racks, modelos (com as redes) e os equipamentos que podem ser o switch: ativos nas redes
      * de algum modelo e que ainda não são switch (mais o atual, na edição). O JS filtra pelo modelo.
@@ -177,6 +209,7 @@ class NetworkSwitchController extends Controller
         $equipamentos = \App\Models\Equipamento::ativos()
             ->whereIn('rede_id', DB::table('rede_modelo_switch')->select('rede_id'))
             ->whereDoesntHave('networkSwitch')
+            ->with('modeloSwitch')
             ->get();
         if ($switch->equipamento) {
             $equipamentos->push($switch->equipamento);
@@ -195,6 +228,7 @@ class NetworkSwitchController extends Controller
         Gate::authorize('admin');
 
         $switch->update($request->validated());
+        $this->modeloNoEquipamento($switch);
 
         // Tipos em portas que deixaram de existir (modelo com menos portas) são removidos
         $total = (int) ($switch->fresh('modeloSwitch')->modeloSwitch?->qtde_portas ?: 24);

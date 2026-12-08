@@ -41,7 +41,13 @@ class ConexaoController extends Controller
         $ocupadaPP = Conexao::where('patch_panel_id', $patchPanel->id)
             ->where('porta_patch_panel', $data['porta_patch_panel'])->exists();
         if ($ocupadaPP) {
-            return response()->json(['message' => "A porta {$data['porta_patch_panel']} do patch panel {$patchPanel->nome} já está conectada."], 422);
+            return response()->json(['message' => "A porta {$patchPanel->rotuloPorta((int) $data['porta_patch_panel'])} já está conectada."], 422);
+        }
+
+        // porta do switch com equipamento ligado direto não recebe patch cord
+        $direto = \App\Models\Equipamento::where('network_switch_id', $switch->id)->where('porta_switch', $data['porta_switch'])->first();
+        if ($direto) {
+            return response()->json(['message' => "A porta {$data['porta_switch']} de {$switch->hostname} está com o equipamento {$direto->rotulo} ligado direto."], 422);
         }
 
         $conexao = Conexao::create($data + ['user_id' => auth()->id()]);

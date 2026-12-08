@@ -28,9 +28,14 @@
                     <i class="fas fa-trash"></i> Excluir
                 </button>
             </form>
-            <a href="{{ route('racks.imprimir', ['rack' => $rack]) }}" target="_blank" class="btn btn-outline-dark">
-                <i class="fas fa-print"></i> Imprimir / PDF
-            </a>
+            <div class="dropdown d-inline-block">
+                <button type="button" class="btn btn-light border  dropdown-toggle" data-toggle="dropdown" aria-expanded="false"><i class="fas fa-print"></i> Imprimir / PDF</button>
+                <div class="dropdown-menu dropdown-menu-right">
+                    <a class="dropdown-item" target="_blank" href="{{ route('racks.imprimir', ['rack' => $rack]) }}"><i class="fas fa-server fa-fw text-muted"></i> Patch cords <small class="text-muted d-block ml-4">ligar patch panels nos switches (sem salas)</small></a>
+                    <a class="dropdown-item" target="_blank" href="{{ route('racks.imprimir-pontos', ['rack' => $rack]) }}"><i class="fas fa-door-open fa-fw text-muted"></i> Pontos nas salas <small class="text-muted d-block ml-4">achar os pontos, sala a sala</small></a>
+                    <a class="dropdown-item" target="_blank" href="{{ route('racks.imprimir-equipamentos', ['rack' => $rack]) }}"><i class="fas fa-desktop fa-fw text-muted"></i> Equipamentos nas salas <small class="text-muted d-block ml-4">o que está ligado em cada ponto</small></a>
+                </div>
+            </div>
             <a href="{{ $rack->telecomRoom ? route('telecom-rooms.show', ['telecomRoom' => $rack->telecomRoom]) : route('predios.trs', ['predio' => $rack->predio]) }}" class="btn btn-secondary">
                 <i class="fas fa-arrow-left"></i> Voltar
             </a>
@@ -71,7 +76,7 @@
                                         </td>
                                         <td>
                                             <strong>{{ $patchPanel->nome }}</strong><br>
-                                            <small class="text-muted">{{ $patchPanel->qtde_portas }} portas</small>
+                                            <small class="text-muted">{{ $patchPanel->qtde_portas }} portas · {{ $patchPanel->rotuloIntervalo() }}</small>
                                         </td>
                                         <td>
                                             <div class="d-flex gap-2">
@@ -234,6 +239,7 @@
             </div>
             <div class="card-body">
                 {{-- legenda dos patch panels em cima do rack (perto deles) --}}
+                @include('partials.termos-portas', ['classe' => 'mb-2'])
                 <div class="mb-2">
                     @include('racks.partials.patch_panel', ['parte' => 'legenda'])
                 </div>

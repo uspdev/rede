@@ -9,6 +9,7 @@
         <div class="d-flex justify-content-between align-items-center">
             <span class="h4 mb-0 text-dark">
                 <i class="fas fa-network-wired"></i> Patch Panel: {{ $patchPanel->nome }}
+                <small class="text-muted" style="font-size: .8rem;">{{ $patchPanel->rotuloIntervalo() }}</small>
                 <small class="text-muted">
                     Rack: {{ $patchPanel->rack->nome }} | Prédio: {{ $patchPanel->rack->predio->nome }}
                 </small>
@@ -29,17 +30,19 @@
             <div class="card-header bg-light d-flex justify-content-between align-items-center">
                 <h4 class="mb-0">Todas as Portas ({{ $patchPanel->qtde_portas }})</h4>
             </div>
+            @include('partials.termos-portas', ['classe' => 'px-3 py-2 border-bottom'])
             <div class="card-body p-0">
                 <div class="table-responsive">
                     <table class="table table-hover mb-0 align-middle">
                         <thead>
                             <tr>
                                 <th width="70px">Porta</th>
-                                <th width="100px">Status</th>
+                                <th width="120px">Status</th>
                                 <th>Sala/Ambiente Vinculada</th>
                                 <th width="190px">Ações</th>
                                 <th>Tipo de Porta</th>
                                 <th>Switch</th>
+                                <th>Equipamento</th>
                                 <th>Comentário</th>
                                 <th>Comprimento</th>
                                 <th>Planta</th>
@@ -47,6 +50,7 @@
                         </thead>
                         @php
                             $conexoesPorPorta = $patchPanel->conexoes()->with('networkSwitch')->get()->keyBy('porta_patch_panel');
+                            $equipamentosPorPorta = \App\Models\Equipamento::where('patch_panel_id', $patchPanel->id)->get()->keyBy('porta_patch_panel');
                         @endphp
                         <tbody>
                             @foreach(range(1, $patchPanel->qtde_portas) as $porta)
@@ -62,11 +66,15 @@
                                 data-tamanho="{{ $vinculo?->pivot->tamanho }}"
                                 data-marcada="{{ $vinculo?->pivot->planta_id ? 1 : 0 }}"
                                 data-switch="{{ $conexao ? ($conexao->networkSwitch?->hostname . ' · porta ' . $conexao->porta_switch) : '' }}">
-                                <td><strong>{{ $porta }}</strong></td>
+                                <td><strong>{{ $patchPanel->rotuloPorta($porta) }}</strong></td>
                                 <td>
                                     @if($vinculo)
-                                        <span class="badge badge-success bg-success">Vinculada</span>
-                                    @else
+                                        <span class="badge badge-success bg-success" title="Vinculada à sala/ambiente {{ $vinculo->nome }}">Vinculada</span>
+                                    @endif
+                                    @if($conexao)
+                                        <span class="badge badge-primary bg-primary" title="Patch cord conectado ao switch {{ $conexao->networkSwitch?->hostname }}, porta {{ $conexao->porta_switch }}">Conectada</span>
+                                    @endif
+                                    @if(!$vinculo && !$conexao)
                                         <span class="badge badge-secondary bg-secondary">Livre</span>
                                     @endif
                                 </td>
@@ -101,6 +109,14 @@
                                     @if($conexao)
                                         <i class="fas fa-link text-success"></i>
                                         {{ $conexao->networkSwitch?->hostname }} · porta {{ $conexao->porta_switch }}
+                                    @else
+                                        <span class="text-muted">—</span>
+                                    @endif
+                                </td>
+                                <td>
+                                    @if($e = $equipamentosPorPorta->get($porta))
+                                        <a href="{{ route('equipamentos.show', ['equipamento' => $e]) }}">{{ $e->rotulo }}</a>
+                                        @if($e->ip)<small class="text-muted">{{ $e->ip }}</small>@endif
                                     @else
                                         <span class="text-muted">—</span>
                                     @endif
@@ -221,6 +237,8 @@
 (function () {
     const URL_PORTA = @json(url('/patch-panels/' . $patchPanel->id . '/porta'));
     const NOME_PP = @json($patchPanel->nome);
+    // porta no formato TR1-A-2-5
+    const ROTULO = porta => @json($patchPanel->prefixoPortas()) + '-' + porta;
     const csrf = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
     const fundo = document.getElementById('pv-fundo');
     const lista = document.getElementById('pv-lista');
@@ -256,7 +274,7 @@
         linha = tr;
         tr.classList.add('pv-atual');
         const vinculada = !!tr.dataset.salaId;
-        document.getElementById('pv-titulo').textContent = `Patch panel ${NOME_PP} · porta ${tr.dataset.porta}`;
+        document.getElementById('pv-titulo').textContent = `Porta ${ROTULO(tr.dataset.porta)} · patch panel ${NOME_PP}`;
         document.getElementById('pv-sub').textContent = vinculada ? 'Vinculada — edite ou desvincule' : 'Porta livre — escolha a sala/ambiente';
         busca.value = '';
         filtrar();
@@ -282,7 +300,7 @@
     function mostrarErro(msg) { erro.textContent = msg; erro.style.display = 'block'; }
 
     async function desvincular(tr) {
-        let msg = `Desvincular a porta ${tr.dataset.porta} do patch panel ${NOME_PP} da sala/ambiente?`;
+        let msg = `Desvincular a porta ${ROTULO(tr.dataset.porta)} da sala/ambiente?`;
         if (tr.dataset.marcada === '1') msg += '\n\nA marcação desta porta na planta também será removida.';
         if (!confirm(msg)) return;
         try {

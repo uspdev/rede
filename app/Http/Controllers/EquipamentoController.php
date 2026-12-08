@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\EquipamentoRequest;
+use App\Models\Ap;
 use App\Models\Equipamento;
 use App\Models\Rede;
 use App\Models\TipoEquipamento;
@@ -97,6 +98,11 @@ class EquipamentoController extends Controller
             'equipamento' => new Equipamento,
             'redes' => $this->redesPermitidas(),
             'tiposEquipamento' => TipoEquipamento::orderBy('nome')->get(),
+            'ligacao' => $this->dadosLigacao(new Equipamento),
+            'modelosSwitch' => \App\Models\ModeloSwitch::with('redes')->orderBy('fabricante')->orderBy('nome')->get(),
+            'tiposAp' => \App\Models\TipoAp::with('redes')->orderBy('fabricante')->orderBy('nome')->get(),
+            'predios' => \App\Models\Predio::orderBy('nome')->get(['id', 'nome']),
+            'plantasAp' => \App\Models\Planta::empilhar(\App\Models\Planta::get(['id', 'name', 'predio_id'])),
         ]);
     }
 
@@ -110,9 +116,12 @@ class EquipamentoController extends Controller
         if ($aviso && !Gate::allows('desativar', $equipamento)) {
             return back()->withErrors(['ip' => $aviso])->withInput();
         }
-        DB::transaction(function () use ($equipamento, $dados) {
+        DB::transaction(function () use ($equipamento, $dados, $request) {
+            $this->ajustarModeloSwitch($equipamento);
             $equipamento->save();
             $equipamento->sincronizarTipos($dados['tipos'] ?? []);
+            $this->aplicarLigacao($request, $equipamento, $dados);
+            $this->aplicarAp($request, $equipamento, $dados);
         });
 
         $this->flashAlocacao($aviso, $equipamento->ativo ? 'Equipamento cadastrado com sucesso!' : 'Equipamento cadastrado como desativado.');
@@ -122,7 +131,7 @@ class EquipamentoController extends Controller
     public function show(Equipamento $equipamento)
     {
         Gate::authorize('view', $equipamento);
-        $equipamento->load('rede', 'files', 'ap', 'tipos');
+        $equipamento->load('rede', 'files', 'ap', 'tipos', 'patchPanel.rack.telecomRoom', 'patchPanel.rack.predio', 'switchLigado.rack');
         return view('equipamentos.show', compact('equipamento'));
     }
 
@@ -132,7 +141,13 @@ class EquipamentoController extends Controller
         $redes = $this->redesPermitidas();
         $tiposEquipamento = TipoEquipamento::orderBy('nome')->get();
         $equipamento->load('tipos');
-        return view('equipamentos.form', compact('equipamento', 'redes', 'tiposEquipamento'));
+        $ligacao = $this->dadosLigacao($equipamento);
+        $modelosSwitch = \App\Models\ModeloSwitch::with('redes')->orderBy('fabricante')->orderBy('nome')->get();
+        $tiposAp = \App\Models\TipoAp::with('redes')->orderBy('fabricante')->orderBy('nome')->get();
+        $predios = \App\Models\Predio::orderBy('nome')->get(['id', 'nome']);
+        $plantasAp = \App\Models\Planta::empilhar(\App\Models\Planta::get(['id', 'name', 'predio_id']));
+        $equipamento->load('ap.predio', 'ap.planta');
+        return view('equipamentos.form', compact('equipamento', 'redes', 'tiposEquipamento', 'ligacao', 'modelosSwitch', 'tiposAp', 'predios', 'plantasAp'));
     }
 
     public function update(EquipamentoRequest $request, Equipamento $equipamento)
@@ -146,9 +161,12 @@ class EquipamentoController extends Controller
             // sem IP o equipamento ficaria desativado e fora da rede: para o administrador de rede, nada é salvo
             return back()->withErrors(['ip' => $aviso])->withInput();
         }
-        DB::transaction(function () use ($equipamento, $dados) {
+        DB::transaction(function () use ($equipamento, $dados, $request) {
+            $this->ajustarModeloSwitch($equipamento);
             $equipamento->save();
             $equipamento->sincronizarTipos($dados['tipos'] ?? []);
+            $this->aplicarLigacao($request, $equipamento, $dados);
+            $this->aplicarAp($request, $equipamento, $dados);
         });
 
         $this->flashAlocacao($aviso, $equipamento->ativo ? 'Equipamento atualizado com sucesso!' : 'Equipamento salvo como desativado (sem IP e sem rede).');
@@ -236,6 +254,161 @@ class EquipamentoController extends Controller
         }
 
         return $resposta(true, 'IP livre nesta rede.');
+    }
+
+    /**
+     * Modelo de switch só fica em equipamento de rede de switches. Desativado (sem rede) mantém o modelo.
+     * Se o equipamento já é um switch no rack, o switch passa para o mesmo modelo.
+     */
+    private function ajustarModeloSwitch(Equipamento $equipamento): void
+    {
+        if ($equipamento->rede_id && !Equipamento::modelosDaRede($equipamento->rede_id)) {
+            $equipamento->modelo_switch_id = null;
+            // rack é só para switch
+            if (!($equipamento->exists && $equipamento->networkSwitch)) {
+                $equipamento->rack_id = null;
+            }
+        }
+        // tipo de AP: só em rede de APs; o AP do prédio acompanha o tipo do equipamento
+        if ($equipamento->rede_id && !Equipamento::tiposApDaRede($equipamento->rede_id)) {
+            $equipamento->tipo_ap_id = null;
+        }
+        $ap = $equipamento->exists ? $equipamento->ap : null;
+        if ($ap && $equipamento->tipo_ap_id && $ap->tipo_ap_id !== (int) $equipamento->tipo_ap_id) {
+            $ap->update(['tipo_ap_id' => $equipamento->tipo_ap_id, 'user_id' => auth()->id()]);
+        }
+        $switch = $equipamento->exists ? $equipamento->networkSwitch : null;
+        if ($switch && $equipamento->modelo_switch_id && $switch->modelo_switch_id !== (int) $equipamento->modelo_switch_id) {
+            $switch->update(['modelo_switch_id' => $equipamento->modelo_switch_id]);
+            // tipos em portas que deixaram de existir
+            $total = (int) ($switch->fresh('modeloSwitch')->modeloSwitch?->qtde_portas ?: 24);
+            $switch->portasSwitch()->where('porta', '>', $total)->get()->each->delete();
+        }
+    }
+
+    /**
+     * Para o formulário (só admin): patch panels e switches com rótulo e portas, os patch cords
+     * e as portas já ocupadas por outros equipamentos. O JS monta as listas de portas com isso.
+     */
+    private function dadosLigacao(Equipamento $equipamento): ?array
+    {
+        if (!Gate::allows('admin')) {
+            return null;
+        }
+        $local = fn ($rack) => collect([$rack?->predio?->nome, $rack?->telecomRoom?->nome, $rack ? 'rack ' . $rack->nome : null])->filter()->join(' · ');
+
+        $pps = \App\Models\PatchPanel::with('rack.predio', 'rack.telecomRoom')->get()
+            ->sortBy(fn ($p) => [$local($p->rack), $p->ordem, $p->nome])
+            ->map(fn ($p) => ['id' => $p->id, 'nome' => $p->nome, 'local' => $local($p->rack), 'portas' => (int) $p->qtde_portas,
+                // rótulo das portas: prefixo-porta, ex.: TR1-A-2-5
+                'prefixo' => $p->prefixoPortas()])->values();
+        $sws = \App\Models\NetworkSwitch::with('rack.predio', 'rack.telecomRoom', 'modeloSwitch')->get()
+            ->sortBy(fn ($s) => [$local($s->rack), $s->ordem])
+            ->map(fn ($s) => ['id' => $s->id, 'nome' => $s->hostname, 'local' => $local($s->rack), 'portas' => (int) ($s->modeloSwitch?->qtde_portas ?: 24)])->values();
+
+        $outros = Equipamento::whereKeyNot($equipamento->id)
+            ->where(fn ($q) => $q->whereNotNull('patch_panel_id')->orWhereNotNull('network_switch_id'))
+            ->get(['id', 'patrimonio', 'macaddress', 'patch_panel_id', 'porta_patch_panel', 'network_switch_id', 'porta_switch']);
+
+        return [
+            'racks' => \App\Models\Rack::with('predio', 'telecomRoom')->get()
+                ->map(fn ($r) => ['id' => $r->id, 'nome' => $r->nome, 'local' => collect([$r->predio?->nome, $r->telecomRoom?->nome])->filter()->join(' · ')])
+                ->sortBy(fn ($r) => [$r['local'], $r['nome']])->values(),
+            'patchPanels' => $pps,
+            'switches' => $sws,
+            // "pp:porta" => [sw, porta] e "sw:porta" => [pp, porta]
+            'cabos' => \App\Models\Conexao::get()->mapWithKeys(fn ($c) => [
+                "pp{$c->patch_panel_id}:{$c->porta_patch_panel}" => [$c->network_switch_id, $c->porta_switch],
+                "sw{$c->network_switch_id}:{$c->porta_switch}" => [$c->patch_panel_id, $c->porta_patch_panel],
+            ]),
+            // portas com outro equipamento: "pp12:3" / "sw4:7" => rótulo
+            'ocupadas' => $outros->mapWithKeys(fn ($o) => [
+                ($o->patch_panel_id ? "pp{$o->patch_panel_id}:{$o->porta_patch_panel}" : "sw{$o->network_switch_id}:{$o->porta_switch}") => $o->rotulo,
+            ]),
+            // salas das portas dos patch panels: "pp12:3" => "Sala 104"
+            'salas' => \App\Models\PatchPanelSala::with('sala')->get()
+                ->mapWithKeys(fn ($v) => ["pp{$v->patch_panel_id}:{$v->porta}" => $v->sala?->nome]),
+        ];
+    }
+
+    /**
+     * Porta de patch panel / switch do formulário. Só o admin mexe: pode mover patch cords no rack.
+     * Erro de porta (ocupada etc.) desfaz tudo (estamos dentro da transação) e volta ao formulário.
+     */
+    private function aplicarLigacao(Request $request, Equipamento $equipamento, array $dados): void
+    {
+        if (!Gate::allows('admin') || !$request->has('ligacao')) {
+            return;
+        }
+        $int = fn ($k) => isset($dados[$k]) && $dados[$k] !== '' ? (int) $dados[$k] : null;
+
+        // rack do equipamento (opcional); se ele é switch, o switch vai junto para o rack
+        $switch = $equipamento->networkSwitch;
+        $rackId = ($equipamento->modelo_switch_id || $switch) ? $int('rack_id') : null;   // rack só para switch
+        if ((int) $equipamento->rack_id !== (int) $rackId) {
+            $equipamento->rack_id = $rackId;   // fora do fillable: só o admin define
+            $equipamento->save();
+        }
+        if ($switch && $rackId && (int) $switch->rack_id !== $rackId) {
+            $switch->update([
+                'rack_id' => $rackId,
+                'ordem' => \App\Models\NetworkSwitch::where('rack_id', $rackId)->max('ordem') + 1,
+            ]);
+        }
+        // equipamento de rede de switches com modelo e rack: já entra no rack como switch
+        if (!$switch && $rackId && $equipamento->modelo_switch_id) {
+            \App\Models\NetworkSwitch::create([
+                'equipamento_id' => $equipamento->id,
+                'rack_id' => $rackId,
+                'modelo_switch_id' => $equipamento->modelo_switch_id,
+                'ordem' => \App\Models\NetworkSwitch::where('rack_id', $rackId)->max('ordem') + 1,
+                'user_id' => auth()->id(),
+            ]);
+        }
+
+        \App\Support\Ligacao::aplicar($equipamento, $int('pp_id'), $int('pp_porta'), $int('sw_id'), $int('sw_porta'));
+    }
+
+    /**
+     * AP no prédio (só admin, e só em rede de APs: o bloco do formulário vem com "ap_form").
+     * Com prédio: cria ou atualiza o AP (trocar de prédio tira o AP da planta).
+     * Sem prédio: o equipamento não é AP de nenhum prédio (o AP existente é removido do mapa).
+     */
+    private function aplicarAp(Request $request, Equipamento $equipamento, array $dados): void
+    {
+        if (!Gate::allows('admin') || !$request->has('ap_form') || !$equipamento->tipo_ap_id) {
+            return;
+        }
+        $campos = $dados['ap'] ?? [];
+        $ap = $equipamento->ap()->first();
+        $predioId = !empty($campos['predio_id']) ? (int) $campos['predio_id'] : null;
+
+        if (!$predioId) {
+            $ap?->delete();
+            return;
+        }
+
+        // rádio e instalação ficam no AP (formulário do AP / mapa de cobertura); aqui só prédio e planta
+        $valores = [
+            'tipo_ap_id' => $equipamento->tipo_ap_id,
+            'predio_id' => $predioId,
+            'user_id' => auth()->id(),
+        ];
+
+        // planta: o AP aparece no mapa de cobertura dela. Planta nova (ou AP sem posição): no centro,
+        // para arrastar até o lugar certo. Sem planta: fora do mapa.
+        $plantaId = !empty($campos['planta_id']) ? (int) $campos['planta_id'] : null;
+        if (!$plantaId) {
+            $valores += ['planta_id' => null, 'x' => null, 'y' => null];
+        } elseif (!$ap || $ap->planta_id !== $plantaId || !$ap->posicionado()) {
+            $valores += ['planta_id' => $plantaId, 'x' => 50, 'y' => 50];
+        }
+
+        if ($ap) {
+            $ap->update($valores);
+        } else {
+            Ap::create($valores + ['equipamento_id' => $equipamento->id, 'montagem' => 'teto', 'altura' => 2.8, 'azimute' => 0, 'ajuste_potencia' => 0]);
+        }
     }
 
     /** Volta para o equipamento ou, se o usuário perdeu o acesso (desativado = sem rede), para a lista */

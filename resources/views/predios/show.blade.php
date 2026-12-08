@@ -66,8 +66,18 @@
             </a>
             <a href="{{ route('predios.imprimir-racks', ['predio' => $predio]) }}" target="_blank"
                class="btn btn-outline-dark {{ $predio->racks_count ? '' : 'disabled' }}"
-               title="Folhas de conferência de todos os racks (patch panels, switches e patch cords)">
-                <i class="fas fa-server"></i> Conferência de todos os racks ({{ $predio->racks_count }})
+               title="Ligação das portas dos patch panels nos switches, rack a rack (sem salas)">
+                <i class="fas fa-server"></i> Patch cords dos racks ({{ $predio->racks_count }})
+            </a>
+            <a href="{{ route('predios.imprimir-pontos', ['predio' => $predio]) }}" target="_blank"
+               class="btn btn-outline-dark {{ $predio->racks_count ? '' : 'disabled' }}"
+               title="Pontos de cada sala (patch panel, porta, tipo de porta), para achar os pontos sala a sala">
+                <i class="fas fa-door-open"></i> Pontos nas salas
+            </a>
+            <a href="{{ route('predios.imprimir-equipamentos', ['predio' => $predio]) }}" target="_blank"
+               class="btn btn-outline-dark {{ $predio->racks_count ? '' : 'disabled' }}"
+               title="Equipamentos ligados em cada ponto, sala a sala">
+                <i class="fas fa-desktop"></i> Equipamentos nas salas
             </a>
         </div>
     </div>

@@ -58,4 +58,33 @@ class PatchPanel extends Model implements \OwenIt\Auditing\Contracts\Auditable
     {
         return 'Patch panel ' . $this->nome . ($this->rack ? ' (rack ' . $this->rack->nome . ')' : '');
     }
+
+    // ===================== Rótulo das portas: TR1-A-2-5 =====================
+    // TR - rack - patch panel - porta (a porta é a do próprio patch panel, de 1 a qtde_portas)
+
+    /** Prefixo "TR1-A-2" (TR compacta: "TR-1"/"TR 1" → TR1, "Favo 10 - LISA" → Favo10; sem TR, começa no rack) */
+    public function prefixoPortas(): string
+    {
+        $tr = $this->rack?->telecomRoom?->nome;
+        if ($tr && preg_match('/^\s*([[:alpha:]]+)[\s\-_.]*(\d+[[:alpha:]]?)/u', $tr, $m)) {
+            $tr = $m[1] . $m[2];
+        } elseif ($tr) {
+            $tr = preg_replace('/\s+/', '', $tr);
+        }
+        $rack = trim((string) $this->rack?->nome);
+        $pp = trim((string) $this->nome);
+        return collect([$tr, $rack !== '' ? $rack : null, $pp !== '' ? $pp : null])->filter()->implode('-');
+    }
+
+    /** "TR1-A-2-5" */
+    public function rotuloPorta(?int $porta): string
+    {
+        return $this->prefixoPortas() . '-' . ($porta ?: '?');
+    }
+
+    /** Intervalo do patch panel: "TR1-A-2-1 a 24" */
+    public function rotuloIntervalo(): string
+    {
+        return $this->rotuloPorta(1) . ' a ' . (int) $this->qtde_portas;
+    }
 }

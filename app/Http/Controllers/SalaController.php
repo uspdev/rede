@@ -143,7 +143,7 @@ class SalaController extends Controller
             ]);
         }
 
-        return redirect()->back()->with('success', 'Sala/ambiente vinculada à planta com sucesso!');
+        return redirect()->back()->with('success', 'Sala/ambiente marcada na planta com sucesso!');
     }
 
     /**

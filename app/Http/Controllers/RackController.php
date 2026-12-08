@@ -7,6 +7,7 @@ use App\Models\Rack;
 use App\Models\Predio;
 use App\Models\TelecomRoom;
 use App\Models\Conexao;
+use App\Models\Equipamento;
 use App\Models\PatchPanelSala;
 use App\Models\PatchPanel;
 use App\Models\NetworkSwitch;
@@ -94,7 +95,7 @@ class RackController extends Controller
         $rack->load('predio', 'telecomRoom');
 
         return view('racks.imprimir', [
-            'titulo' => "Conferência do rack {$rack->nome}"
+            'titulo' => "Patch cords do rack {$rack->nome}"
                 . (($local = collect([$rack->telecomRoom?->nome, $rack->predio?->nome])->filter()->implode(' · ')) ? " — {$local}" : ''),
             'voltar' => ['url' => route('racks.show', ['rack' => $rack]), 'texto' => '← Voltar ao rack'],
             'folhas' => [$this->dadosConferencia($rack)],
@@ -118,10 +119,105 @@ class RackController extends Controller
             ->values();
 
         return view('racks.imprimir', [
-            'titulo' => "Conferência dos racks — {$predio->nome}",
+            'titulo' => "Patch cords dos racks — {$predio->nome}",
             'voltar' => ['url' => route('predios.trs', ['predio' => $predio]), 'texto' => '← Voltar ao prédio'],
             'predio' => $predio,
             'folhas' => $racks->map(fn ($rack) => $this->dadosConferencia($rack))->all(),
+        ]);
+    }
+
+    /**
+     * Relatórios por sala (para ir de sala em sala), as portas de patch panel com sala, agrupadas por sala:
+     *  - pontos: patch panel, porta, tipo de porta e observações (achar os pontos);
+     *  - equipamentos: o mesmo, com o equipamento ligado em cada ponto.
+     */
+    public function imprimirPontos(Rack $rack)
+    {
+        return $this->relatorioSalas('pontos', $rack);
+    }
+
+    public function imprimirPontosPredio(Predio $predio)
+    {
+        return $this->relatorioSalas('pontos', null, $predio);
+    }
+
+    public function imprimirEquipamentos(Rack $rack)
+    {
+        return $this->relatorioSalas('equipamentos', $rack);
+    }
+
+    public function imprimirEquipamentosPredio(Predio $predio)
+    {
+        return $this->relatorioSalas('equipamentos', null, $predio);
+    }
+
+    private function relatorioSalas(string $modo, ?Rack $rack, ?Predio $predio = null)
+    {
+        Gate::authorize('admin');
+        $rack?->load('predio', 'telecomRoom');
+        $nomeRel = $modo === 'equipamentos' ? 'Equipamentos nas salas' : 'Pontos nas salas';
+
+        $patchPanels = PatchPanel::with('rack.telecomRoom')
+            ->when($rack, fn ($q) => $q->where('rack_id', $rack->id),
+                fn ($q) => $q->whereHas('rack', fn ($r) => $r->where('predio_id', $predio->id)))
+            ->get();
+        $vinculos = PatchPanelSala::with('sala', 'tipoPorta', 'patchPanel.rack.telecomRoom')
+            ->whereIn('patch_panel_id', $patchPanels->pluck('id'))
+            ->get();
+        $pontos = $vinculos->filter(fn ($v) => $v->sala_id && $v->sala);
+        $porPorta = $vinculos->keyBy(fn ($v) => $v->patch_panel_id . ':' . $v->porta);
+
+        // patch cords: porta do patch panel conectada a uma porta de switch
+        $conexoes = Conexao::with('networkSwitch')
+            ->whereIn('patch_panel_id', $patchPanels->pluck('id'))
+            ->get()
+            ->keyBy(fn ($c) => $c->patch_panel_id . ':' . $c->porta_patch_panel);
+
+        // pontos não identificados: portas de patch panel sem sala, para anotar a sala no local.
+        // Em sequência: primeiro as conectadas ao switch (cabo ativo, prioridade), depois as não conectadas.
+        $semSalaPorPP = fn (bool $conectadas) => $patchPanels
+            ->sortBy(fn ($pp) => [$pp->rack?->nome, $pp->ordem, $pp->nome])
+            ->mapWithKeys(function ($pp) use ($porPorta, $conexoes, $rack, $conectadas) {
+                $portas = collect(range(1, max(0, (int) $pp->qtde_portas)))
+                    ->reject(fn ($n) => ($v = $porPorta->get($pp->id . ':' . $n)) && $v->sala_id && $v->sala)
+                    ->filter(fn ($n) => $conexoes->has($pp->id . ':' . $n) === $conectadas)
+                    ->map(fn ($n) => [
+                        'patchPanel' => $pp, 'porta' => $n,
+                        'vinculo' => $porPorta->get($pp->id . ':' . $n),
+                        'conexao' => $conexoes->get($pp->id . ':' . $n),
+                    ])
+                    ->values();
+                $nome = ($rack ? '' : 'Rack ' . $pp->rack?->nome . ' · ') . 'Patch panel ' . $pp->nome . ' (' . $pp->rotuloIntervalo() . ')';
+                return $portas->isEmpty() ? [] : [$nome => $portas];
+            });
+        $semSala = ['conectadas' => $semSalaPorPP(true), 'nao_conectadas' => $semSalaPorPP(false)];
+
+        // equipamento ligado em cada ponto ("pp:porta")
+        $equipamentos = $modo === 'equipamentos'
+            ? Equipamento::with('rede', 'tipos')->whereIn('patch_panel_id', $patchPanels->pluck('id'))->get()
+                ->keyBy(fn ($e) => $e->patch_panel_id . ':' . $e->porta_patch_panel)
+            : collect();
+
+        $porSala = $pontos->sortBy([
+                fn ($a, $b) => strnatcasecmp($a->sala?->nome ?? '', $b->sala?->nome ?? ''),
+                fn ($a, $b) => strnatcasecmp($a->rotulo, $b->rotulo),
+            ])
+            ->groupBy(fn ($v) => $v->sala?->nome ?? '—');
+
+        return view('racks.imprimir-salas', [
+            'modo' => $modo,
+            'titulo' => $rack ? "{$nomeRel} — rack {$rack->nome}" : "{$nomeRel} — {$predio->nome}",
+            'nomeRel' => $nomeRel,
+            'cabecalho' => $rack ? 'Rack ' . $rack->nome : $predio->nome,
+            'local' => $rack ? collect([$rack->telecomRoom?->nome, $rack->predio?->nome])->filter()->implode(' · ') : 'Todos os racks do prédio',
+            'voltar' => $rack
+                ? ['url' => route('racks.show', ['rack' => $rack]), 'texto' => '← Voltar ao rack']
+                : ['url' => route('predios.trs', ['predio' => $predio]), 'texto' => '← Voltar ao prédio'],
+            'porSala' => $porSala,
+            'semSala' => $semSala,
+            'equipamentos' => $equipamentos,
+            'conexoes' => $conexoes,
+            'mostrarRack' => !$rack,
         ]);
     }
 

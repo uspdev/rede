@@ -141,6 +141,59 @@
                                 @error('rede_id')<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
                             </div>
 
+                            {{-- rede de switches (associada a um modelo de switch): o modelo é obrigatório --}}
+                            @php $modeloAtual = (string) old('modelo_switch_id', $equipamento->modelo_switch_id); @endphp
+                            <div class="mb-3" id="campo-modelo-switch" style="display: none;">
+                                <label for="modelo_switch_id"><i class="fas fa-network-wired text-muted"></i> Modelo do switch <span class="text-danger">*</span></label>
+                                <select class="form-control @error('modelo_switch_id') is-invalid @enderror" id="modelo_switch_id" name="modelo_switch_id" autocomplete="off">
+                                    <option value="">Escolha o modelo</option>
+                                    @foreach($modelosSwitch as $m)
+                                        <option value="{{ $m->id }}" data-redes="{{ $m->redes->pluck('id')->join(',') }}" @selected($modeloAtual === (string) $m->id)>
+                                            {{ trim($m->fabricante . ' ' . $m->nome) }} ({{ $m->qtde_portas }} portas{{ $m->poe ? ', PoE' : '' }})
+                                        </option>
+                                    @endforeach
+                                </select>
+                                @error('modelo_switch_id')<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
+                                <small class="text-muted">Rede de switches. Ao cadastrar o switch no rack, ele já vem com este modelo.</small>
+                                @if($ligacao)
+                    @php $rackAtual = (string) old('rack_id', $equipamento->rack_id); @endphp
+                    <div class="mt-3">
+                        <label for="rack_id"><i class="fas fa-server text-muted"></i> Rack <span class="text-muted font-weight-normal">(opcional: se o switch já tiver um rack destinado)</span></label>
+                        <select name="rack_id" id="rack_id" class="form-control @error('rack_id') is-invalid @enderror">
+                            <option value="">— sem rack —</option>
+                            @foreach(collect($ligacao['racks'])->groupBy('local') as $local => $lista)
+                                <optgroup label="{{ $local ?: 'sem prédio' }}">
+                                    @foreach($lista as $r)
+                                        <option value="{{ $r['id'] }}" @selected($rackAtual === (string) $r['id'])>Rack {{ $r['nome'] }}</option>
+                                    @endforeach
+                                </optgroup>
+                            @endforeach
+                        </select>
+                        @error('rack_id')<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
+                        @if($equipamento->exists && $equipamento->networkSwitch)
+                            <small class="text-muted">Este equipamento é switch: trocar o rack aqui move o switch para o novo rack.</small>
+                        @else
+                            <small class="text-muted">Ao salvar, o switch já entra neste rack (aparece no desenho do rack).</small>
+                        @endif
+                    </div>
+                                @endif
+                            </div>
+
+                            {{-- rede de APs (associada a um tipo de AP): o tipo é obrigatório --}}
+                            @php $tipoApAtual = (string) old('tipo_ap_id', $equipamento->tipo_ap_id); @endphp
+                            <div class="mb-3" id="campo-tipo-ap" style="display: none;">
+                                <label for="tipo_ap_id"><i class="fas fa-wifi text-muted"></i> Tipo de AP <span class="text-danger">*</span></label>
+                                <select class="form-control @error('tipo_ap_id') is-invalid @enderror" id="tipo_ap_id" name="tipo_ap_id" autocomplete="off">
+                                    <option value="">Escolha o tipo de AP</option>
+                                    @foreach($tiposAp as $t)
+                                        <option value="{{ $t->id }}" data-redes="{{ $t->redes->pluck('id')->join(',') }}" @selected($tipoApAtual === (string) $t->id)>{{ trim($t->fabricante . ' ' . $t->nome) }}</option>
+                                    @endforeach
+                                </select>
+                                @error('tipo_ap_id')<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
+                                <small class="text-muted">Rede de APs.</small>
+                                @include('equipamentos.partials.ap-local')
+                            </div>
+
                             <div class="mb-2">
                                 <label for="ip">IP</label>
                                 <div class="input-group">
@@ -171,6 +224,10 @@
                     </div>
                 </div>
             </div>
+
+            @if($ligacao || $equipamento->patch_panel_id || $equipamento->network_switch_id)
+                @include('equipamentos.partials.ligacao-form')
+            @endif
         </div>
 
         <div class="card-footer d-flex justify-content-end gap-2 bg-white">
@@ -336,6 +393,53 @@
     } else {
         rede.addEventListener('change', () => consultarRede(true));
     }
+    // ---- Modelo do switch: só para rede associada a modelo de switch, e só os modelos dessa rede
+    const campoModelo = document.getElementById('campo-modelo-switch');
+    const modeloSel = document.getElementById('modelo_switch_id');
+    function atualizarModelo() {
+        const id = rede.value;
+        let algum = false;
+        for (const o of modeloSel.options) {
+            if (!o.value) continue;
+            const serve = !!id && o.dataset.redes.split(',').includes(id);
+            o.hidden = o.disabled = !serve;
+            if (serve) algum = true;
+            if (!serve && o.selected) modeloSel.value = '';
+        }
+        campoModelo.style.display = algum ? '' : 'none';
+        modeloSel.disabled = !algum;                 // fora de rede de switches, nem vai no formulário
+        const rackSel = document.getElementById('rack_id');
+        if (rackSel) rackSel.disabled = !algum;      // rack: só para switch (fora disso fica sem rack)
+        // um modelo só: já vem escolhido
+        const visiveis = [...modeloSel.options].filter(o => o.value && !o.disabled);
+        if (algum && visiveis.length === 1 && !modeloSel.value) modeloSel.value = visiveis[0].value;
+    }
+    if (window.jQuery) jQuery(rede).on('change', atualizarModelo); else rede.addEventListener('change', atualizarModelo);
+    atualizarModelo();
+
+    // ---- Tipo de AP e bloco "Access point": só para rede associada a tipo de AP
+    const campoTipoAp = document.getElementById('campo-tipo-ap');
+    const tipoApSel = document.getElementById('tipo_ap_id');
+    function atualizarTipoAp() {
+        const id = rede.value;
+        let algum = false;
+        for (const o of tipoApSel.options) {
+            if (!o.value) continue;
+            const serve = !!id && o.dataset.redes.split(',').includes(id);
+            o.hidden = o.disabled = !serve;
+            if (serve) algum = true;
+            if (!serve && o.selected) tipoApSel.value = '';
+        }
+        campoTipoAp.style.display = algum ? '' : 'none';
+        campoTipoAp.querySelectorAll('input, select').forEach(i => i.disabled = !algum);
+        const visiveis = [...tipoApSel.options].filter(o => o.value && !o.disabled);
+        if (algum && visiveis.length === 1 && !tipoApSel.value) tipoApSel.value = visiveis[0].value;
+        if (window.atualizarApPlanta) window.atualizarApPlanta();
+    }
+    if (window.jQuery) jQuery(rede).on('change', atualizarTipoAp); else rede.addEventListener('change', atualizarTipoAp);
+    // a primeira vez roda depois dos scripts do bloco do AP (fim da página)
+    window.atualizarTipoApInicial = atualizarTipoAp;
+
     // ao abrir: mostra o resumo; no cadastro, já sugere o IP se a rede veio escolhida e o IP está vazio
     // (IP já preenchido, ex.: voltou de um erro de validação, é conferido logo)
     const preencherAoAbrir = rede.value && !ip.value;
@@ -351,4 +455,6 @@
     atualizarAtivo();
 })();
 </script>
+@stack('ligacao-js')
+<script>if (window.atualizarTipoApInicial) window.atualizarTipoApInicial();</script>
 @endsection

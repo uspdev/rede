@@ -199,7 +199,7 @@
                             <!-- Pontos Pertencentes à Sala -->
                             @foreach($pontosDaSala as $ponto)
                                 @php
-                                    $nomePonto = optional(optional($ponto->patchPanel)->rack)->nome . '-' . optional($ponto->patchPanel)->nome . '-' . $ponto->porta;
+                                    $nomePonto = $ponto->rotulo;
                                     $corTipo = optional($ponto->tipoPorta)->cor ?? '#ef4444';
                                     $tipoId = $ponto->tipo_porta_id ?? 0;
                                 @endphp

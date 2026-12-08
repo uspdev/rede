@@ -3,8 +3,10 @@
 @php
     $editando = $switch->exists;
     $equipamentoAtual = (string) old('equipamento_id', $switch->equipamento_id ?? request('equipamento_id'));
-    $modeloAtual = (string) old('modelo_switch_id', $switch->modelo_switch_id ?? request('modelo_switch_id'));
-    $rackAtual = (string) old('rack_id', $switch->rack_id ?? $rack_selecionado ?? '');
+    // cadastro a partir de um equipamento: o modelo vem do equipamento
+    $equipamentoEscolhido = $equipamentoAtual !== '' ? $equipamentos->firstWhere('id', (int) $equipamentoAtual) : null;
+    $modeloAtual = (string) old('modelo_switch_id', $switch->modelo_switch_id ?? request('modelo_switch_id') ?? $equipamentoEscolhido?->modelo_switch_id);
+    $rackAtual = (string) old('rack_id', $switch->rack_id ?? $rack_selecionado ?? $equipamentoEscolhido?->rack_id ?? '');
 @endphp
 
 @section('content')
@@ -57,9 +59,9 @@
           <input type="search" id="filtro-equipamento" class="form-control form-control-sm mb-1" placeholder="Filtrar por patrimônio, IP, MAC ou local..." autocomplete="off">
           <select name="equipamento_id" id="equipamento_id" class="form-control @error('equipamento_id') is-invalid @enderror" size="6">
             @foreach($equipamentos as $e)
-              <option value="{{ $e->id }}" data-rede="{{ $e->rede_id }}" @selected($equipamentoAtual === (string) $e->id)
+              <option value="{{ $e->id }}" data-rede="{{ $e->rede_id }}" data-modelo="{{ $e->modelo_switch_id }}" data-rack="{{ $e->rack_id }}" @selected($equipamentoAtual === (string) $e->id)
                       data-busca="{{ mb_strtolower($e->patrimonio . ' ' . $e->ip . ' ' . $e->macaddress . ' ' . $e->local) }}">
-                {{ $e->rotulo }} — {{ $e->ip ?: 'sem IP (desativado)' }}{{ $e->local ? ' — ' . $e->local : '' }}
+                {{ $e->rotulo }} — {{ $e->ip ?: 'sem IP (desativado)' }}{{ $e->modeloSwitch ? ' — ' . $e->modeloSwitch->nome : '' }}{{ $e->local ? ' — ' . $e->local : '' }}
               </option>
             @endforeach
           </select>
@@ -90,6 +92,7 @@
 (function () {
     const modelo = document.getElementById('modelo_switch_id');
     const equipamento = document.getElementById('equipamento_id');
+    const rack = document.getElementById('rack_id');
     const filtro = document.getElementById('filtro-equipamento');
     const infoModelo = document.getElementById('info-modelo');
     const ATUAL = @json($editando ? (string) $switch->equipamento_id : null);   // o atual sempre aparece
@@ -98,10 +101,13 @@
     function filtrar() {
         const opt = modelo.options[modelo.selectedIndex];
         const redes = (opt && opt.dataset.redes ? opt.dataset.redes.split(',') : []);
+        const semModelo = !opt || !opt.value;
         const termo = filtro.value.trim().toLowerCase();
         let visiveis = 0;
         for (const o of equipamento.options) {
-            const daRede = o.value === ATUAL || redes.includes(o.dataset.rede);
+            // sem modelo escolhido: todos; com modelo: os das redes dele cujo modelo é esse (ou ainda sem modelo)
+            const daRede = o.value === ATUAL || semModelo
+                || (redes.includes(o.dataset.rede) && (!o.dataset.modelo || o.dataset.modelo === modelo.value));
             const ok = daRede && (!termo || o.dataset.busca.includes(termo));
             o.hidden = !ok;
             o.disabled = !daRede;
@@ -120,6 +126,12 @@
     }
 
     modelo.addEventListener('change', filtrar);
+    // escolheu o equipamento: o modelo (e o rack, se ainda não escolhido) vêm do cadastro dele
+    equipamento.addEventListener('change', () => {
+        const o = equipamento.options[equipamento.selectedIndex];
+        if (o && o.dataset.rack && !rack.value) rack.value = o.dataset.rack;
+        if (o && o.dataset.modelo && modelo.value !== o.dataset.modelo) { modelo.value = o.dataset.modelo; filtrar(); }
+    });
     filtro.addEventListener('input', filtrar);
     filtrar();
     const sel = equipamento.options[equipamento.selectedIndex];

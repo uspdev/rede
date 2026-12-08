@@ -76,7 +76,7 @@
                         <div class="row g-2">
                             @foreach($pontos as $ponto)
                                 @php
-                                    $nomePonto = optional(optional($ponto->patchPanel)->rack)->nome . '-' . optional($ponto->patchPanel)->nome . '-' . $ponto->porta;
+                                    $nomePonto = $ponto->rotulo;
                                     if ($ponto->sala) {
                                         $nomePonto .= ' (' . $ponto->sala->nome . ')';
                                     }

@@ -1,4 +1,5 @@
-{{-- Folha de conferência de um rack. Variáveis: $rack, $patchPanels, $switches, $conexoesPP, $conexoesSW, $vinculos --}}
+{{-- Folha de patch cords de um rack (ligar as portas do patch panel no switch; sem sala).
+     Variáveis: $rack, $patchPanels, $switches, $conexoesPP, $conexoesSW, $vinculos --}}
 @php
     $cor = fn ($c) => $c ?: 'transparent';
     $tipoSw = function ($switch, $porta) {
@@ -6,43 +7,33 @@
     };
 @endphp
 <div class="folha">
-    <header>
+    <div class="rel-cabecalho">
         <div>
+            <div class="tipo">Relatório de patch cords</div>
             <h1>Rack {{ $rack->nome }}</h1>
-            <div class="sub">
-                @if($rack->telecomRoom)Telecommunications Room: <strong>{{ $rack->telecomRoom->nome }}</strong> · @endif
-                Prédio: <strong>{{ $rack->predio?->nome }}</strong>
-            </div>
-            <div class="sub">Gerado em {{ now()->format('d/m/Y H:i') }}</div>
+            <div class="local">{{ collect([$rack->telecomRoom?->nome, $rack->predio?->nome])->filter()->implode(' · ') }}</div>
         </div>
-        <div class="campos">
-            Conferido por: <span></span><br>
-            Data: <span></span>
-        </div>
-    </header>
-
-    <div class="resumo">
-        <span><strong>{{ $patchPanels->count() }}</strong> patch panel(s)</span>
-        <span><strong>{{ $switches->count() }}</strong> switch(es)</span>
-        <span><strong>{{ $conexoesSW->count() }}</strong> patch cord(s) cadastrados</span>
+        <div class="meta">Gerado em {{ now()->format('d/m/Y H:i') }}</div>
     </div>
-    <div class="legenda">
-        <span><span class="sw" style="background:#fff;"></span> Conferido: marque se o que está no rack bate com o cadastro</span>
-        <span>Anotações: o que precisa ser corrigido (no rack ou no sistema)</span>
+
+    <div class="rel-resumo">
+        <div><strong>{{ $patchPanels->count() }}</strong><span>patch panels</span></div>
+        <div><strong>{{ $switches->count() }}</strong><span>switches</span></div>
+        <div><strong>{{ $conexoesSW->count() }}</strong><span>patch cords</span></div>
     </div>
 
     {{-- ================= PATCH PANELS (ficam acima dos switches no rack) ================= --}}
     @foreach($patchPanels as $pp)
-        <h2>Patch panel {{ $pp->nome }} <small>· {{ $pp->qtde_portas }} portas</small></h2>
+        <h2>Patch panel {{ $pp->nome }} <small>· {{ $pp->rotuloIntervalo() }} · {{ $pp->qtde_portas }} portas</small></h2>
         <table>
             <colgroup>
-                <col style="width: 9mm"><col style="width: 30mm"><col style="width: 30mm">
-                <col style="width: 28mm"><col style="width: 36mm"><col style="width: 8mm"><col>
+                <col style="width: 22mm"><col style="width: 32mm"><col style="width: 34mm">
+                <col style="width: 38mm"><col style="width: 8mm"><col>
             </colgroup>
             <thead>
                 <tr>
-                    <th>Nº</th><th>Sala/Ambiente</th><th>Tipo de porta (patch panel)</th>
-                    <th>Switch · porta</th><th>Tipo da porta (switch)</th><th>OK</th><th>Anotações</th>
+                    <th>Porta</th><th>Tipo de porta (patch panel)</th>
+                    <th>Switch · porta</th><th>Tipo da porta (switch)</th><th class="num">OK</th><th>Observações</th>
                 </tr>
             </thead>
             <tbody>
@@ -53,8 +44,7 @@
                         $tSw = $c ? $tipoSw($c->networkSwitch, $c->porta_switch) : null;
                     @endphp
                     <tr class="{{ !$v && !$c ? 'livre' : '' }}">
-                        <td class="num">{{ $n }}</td>
-                        <td>{!! $v?->sala ? e($v->sala->nome) : '<span class="vazio">—</span>' !!}</td>
+                        <td><strong>{{ $pp->rotuloPorta($n) }}</strong></td>
                         <td>
                             @if($v?->tipoPorta)<span class="sw" style="background: {{ $cor($v->tipoPorta->cor) }};"></span>{{ $v->tipoPorta->nome }}@else<span class="vazio">—</span>@endif
                         </td>
@@ -65,7 +55,7 @@
                             @if($tSw)<span class="sw" style="background: {{ $cor($tSw->cor) }};"></span>{{ $tSw->nome }}@if($tSw->vlan_resumo) <small>({{ $tSw->vlan_resumo }})</small>@endif @else<span class="vazio">—</span>@endif
                         </td>
                         <td class="ok"><i></i></td>
-                        <td class="anot"></td>
+                        <td class="obs"></td>
                     </tr>
                 @endfor
             </tbody>
@@ -81,13 +71,13 @@
         </h2>
         <table>
             <colgroup>
-                <col style="width: 9mm"><col style="width: 36mm"><col style="width: 28mm">
-                <col style="width: 30mm"><col style="width: 30mm"><col style="width: 8mm"><col>
+                <col style="width: 9mm"><col style="width: 40mm"><col style="width: 34mm">
+                <col style="width: 34mm"><col style="width: 8mm"><col>
             </colgroup>
             <thead>
                 <tr>
-                    <th>Nº</th><th>Tipo da porta (switch)</th><th>Patch panel · porta</th>
-                    <th>Sala/Ambiente</th><th>Tipo de porta (patch panel)</th><th>OK</th><th>Anotações</th>
+                    <th class="num">Nº</th><th>Tipo da porta (switch)</th><th>Porta do patch panel</th>
+                    <th>Tipo de porta (patch panel)</th><th class="num">OK</th><th>Observações</th>
                 </tr>
             </thead>
             <tbody>
@@ -103,15 +93,13 @@
                             @if($t)<span class="sw" style="background: {{ $cor($t->cor) }};"></span>{{ $t->nome }}@if($t->vlan_resumo) <small>({{ $t->vlan_resumo }})</small>@endif @else<span class="vazio">—</span>@endif
                         </td>
                         <td>
-                            @if($c){{ $c->patchPanel?->nome }} · <strong>{{ $c->porta_patch_panel }}</strong>@if($c->patchPanel && $c->patchPanel->rack_id !== $rack->id) <small>(rack {{ $c->patchPanel->rack?->nome }})</small>@endif
-                            @else<span class="vazio">não ligada</span>@endif
+                            @if($c)<strong>{{ $c->rotuloPortaPP() }}</strong>@else<span class="vazio">não ligada</span>@endif
                         </td>
-                        <td>{!! $v?->sala ? e($v->sala->nome) : '<span class="vazio">—</span>' !!}</td>
                         <td>
                             @if($v?->tipoPorta)<span class="sw" style="background: {{ $cor($v->tipoPorta->cor) }};"></span>{{ $v->tipoPorta->nome }}@else<span class="vazio">—</span>@endif
                         </td>
                         <td class="ok"><i></i></td>
-                        <td class="anot"></td>
+                        <td class="obs"></td>
                     </tr>
                 @endfor
             </tbody>
@@ -122,8 +110,4 @@
         <p class="vazio">Este rack não tem patch panels nem switches cadastrados.</p>
     @endif
 
-    <div class="obs">
-        <h2>Observações gerais</h2>
-        @for($i = 0; $i < 6; $i++)<div class="linha"></div>@endfor
-    </div>
 </div>

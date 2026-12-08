@@ -139,7 +139,7 @@
                     <select name="patch_panel_sala_id" id="patch_panel_sala_id" style="width: 100%; padding: 5px; font-size: 12px;">
                         <option value="">-- Selecione --</option>
                         @foreach($pontosSemMarcacao as $ponto)
-                        @php $nomePonto = optional(optional($ponto->patchPanel)->rack)->nome . '-' . optional($ponto->patchPanel)->nome . '-' . $ponto->porta; @endphp
+                        @php $nomePonto = $ponto->rotulo; @endphp
                         <option value="{{ $ponto->id }}"
                                 data-nome="{{ $nomePonto }}"
                                 data-tipo="{{ $ponto->tipo_porta_id }}"
@@ -219,7 +219,7 @@
 
                 <!-- Ações: remover à esquerda; cancelar e salvar à direita -->
                 <div style="display: flex; align-items: center; gap: 5px;">
-                    <button type="submit" form="deleteForm" id="btnRemover" onclick="return confirm('Desvincular esta marcação da planta?');" style="display: none; cursor: pointer; padding: 5px 10px; font-size: 12px; background: #fff; color: #dc3545; border: 1px solid #dc3545; border-radius: 3px;">Remover marcação</button>
+                    <button type="submit" form="deleteForm" id="btnRemover" onclick="return confirm('Remover esta marcação da planta?');" style="display: none; cursor: pointer; padding: 5px 10px; font-size: 12px; background: #fff; color: #dc3545; border: 1px solid #dc3545; border-radius: 3px;">Remover marcação</button>
                     <span style="flex: 1;"></span>
                     <button type="button" onclick="closeForm()" style="cursor: pointer; padding: 5px 10px; font-size: 12px;">Cancelar</button>
                     <button type="submit" id="btnSalvar" style="cursor: pointer; padding: 5px 10px; font-size: 12px; background: #0d6efd; color: #fff; border: none; border-radius: 3px;">Salvar Ponto</button>
@@ -248,7 +248,7 @@
                 <li class="grupo" data-grupo="vinculo">Com sala/ambiente ({{ $pontosSemMarcacao->count() }})</li>
             @endif
             @foreach($pontosSemMarcacao as $ponto)
-                @php $nomePonto = optional(optional($ponto->patchPanel)->rack)->nome . '-' . optional($ponto->patchPanel)->nome . '-' . $ponto->porta; @endphp
+                @php $nomePonto = $ponto->rotulo; @endphp
                 <li draggable="true"
                     data-grupo="vinculo"
                     data-id="{{ $ponto->id }}"

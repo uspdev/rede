@@ -44,7 +44,7 @@
                             <td>{{ $pp->nome }}</td>
                             <td>{{ $pp->rack->nome }}</td>
                             <td>{{ $pp->rack->predio->nome }}</td>
-                            <td>{{ $pp->pivot->porta }}</td>
+                            <td><strong>{{ $pp->rotuloPorta((int) $pp->pivot->porta) }}</strong></td>
                             <td>
                                 @if($tipoPorta)
                                     {{ $tipoPorta->nome }}

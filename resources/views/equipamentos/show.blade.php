@@ -49,6 +49,31 @@
             </dd>
             <dt class="col-sm-2">IP</dt><dd class="col-sm-10">{!! $equipamento->ip ? '<strong>' . e($equipamento->ip) . '</strong>' : '<span class="badge badge-warning">sem IP</span>' !!}</dd>
             <dt class="col-sm-2">Descrição</dt><dd class="col-sm-10">{!! nl2br(e($equipamento->descricao)) ?: '—' !!}</dd>
+            @if($equipamento->modeloSwitch)
+                <dt class="col-sm-2">Modelo do switch</dt>
+                <dd class="col-sm-10">{{ trim($equipamento->modeloSwitch->fabricante . ' ' . $equipamento->modeloSwitch->nome) }} <small class="text-muted">({{ $equipamento->modeloSwitch->qtde_portas }} portas)</small></dd>
+            @endif
+            @if($equipamento->tipoAp)
+                <dt class="col-sm-2">Access point</dt>
+                <dd class="col-sm-10">
+                    {{ trim($equipamento->tipoAp->fabricante . ' ' . $equipamento->tipoAp->nome) }}
+                    @if($equipamento->ap)
+                        · {{ $equipamento->ap->predio?->nome }}@if($equipamento->ap->planta) · planta {{ $equipamento->ap->planta->name }}@else <small class="text-muted">(ainda não posicionado na planta)</small>@endif
+                        @can('admin') · <a href="{{ route('predios.wifi', ['predio' => $equipamento->ap->predio_id]) }}">mapa de cobertura</a>@endcan
+                    @else
+                        <small class="text-muted">· ainda sem prédio</small>
+                    @endif
+                </dd>
+            @endif
+            @if($equipamento->rack)
+                <dt class="col-sm-2">Rack</dt>
+                <dd class="col-sm-10">
+                    @can('admin')<a href="{{ route('racks.show', ['rack' => $equipamento->rack]) }}">Rack {{ $equipamento->rack->nome }}</a>@else Rack {{ $equipamento->rack->nome }}@endcan
+                    <small class="text-muted">{{ collect([$equipamento->rack->predio?->nome, $equipamento->rack->telecomRoom?->nome])->filter()->join(' · ') }}</small>
+                </dd>
+            @endif
+            <dt class="col-sm-2">Ligação</dt>
+            <dd class="col-sm-10">@include('equipamentos.partials.ligacao-texto')</dd>
             @if($sw = $equipamento->networkSwitch)
                 <dt class="col-sm-2">Switch</dt>
                 <dd class="col-sm-10">

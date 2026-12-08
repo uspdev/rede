@@ -32,9 +32,11 @@ class ApController extends Controller
     {
         Gate::authorize('admin');
         // vindo da página do tipo de AP, já chega com o tipo e o equipamento escolhidos
+        // (sem tipo na URL, o tipo cadastrado no equipamento)
+        $equipamento = $request->integer('equipamento_id') ? Equipamento::find($request->integer('equipamento_id')) : null;
         return view('aps.form', $this->dadosFormulario($predio, new Ap([
             'montagem' => 'teto', 'altura' => 2.8, 'azimute' => 0, 'ajuste_potencia' => 0,
-            'tipo_ap_id' => $request->integer('tipo_ap_id') ?: TipoAp::orderBy('id')->value('id'),
+            'tipo_ap_id' => $request->integer('tipo_ap_id') ?: ($equipamento?->tipo_ap_id ?: TipoAp::orderBy('id')->value('id')),
             'equipamento_id' => $request->integer('equipamento_id') ?: null,
         ])));
     }
@@ -42,7 +44,8 @@ class ApController extends Controller
     public function store(ApRequest $request, Predio $predio)
     {
         Gate::authorize('admin');
-        Ap::create($request->dados() + ['predio_id' => $predio->id, 'user_id' => auth()->id()]);
+        $ap = Ap::create($request->dados() + ['predio_id' => $predio->id, 'user_id' => auth()->id()]);
+        $this->tipoNoEquipamento($ap);
         session()->flash('alert-success', 'AP cadastrado com sucesso!');
         return redirect()->route('predios.wifi', ['predio' => $predio]);
     }
@@ -57,6 +60,7 @@ class ApController extends Controller
     {
         Gate::authorize('admin');
         $ap->update($request->dados() + ['user_id' => auth()->id()]);
+        $this->tipoNoEquipamento($ap);
         session()->flash('alert-success', 'AP atualizado com sucesso!');
         return redirect()->route('predios.wifi', ['predio' => $ap->predio_id]);
     }
@@ -103,6 +107,15 @@ class ApController extends Controller
         return response()->json(['success' => true, 'ap' => $ap->fresh()->paraJs()]);
     }
 
+    /** O equipamento do AP fica com o mesmo tipo de AP (relacionamento nos dois sentidos) */
+    private function tipoNoEquipamento(Ap $ap): void
+    {
+        $equipamento = $ap->equipamento()->first();
+        if ($equipamento && (int) $equipamento->tipo_ap_id !== (int) $ap->tipo_ap_id) {
+            $equipamento->update(['tipo_ap_id' => $ap->tipo_ap_id]);
+        }
+    }
+
     private function dadosFormulario(Predio $predio, Ap $ap): array
     {
         $tipos = TipoAp::with('redes')->orderBy('fabricante')->orderBy('nome')->get();
@@ -119,7 +132,10 @@ class ApController extends Controller
         $equipamentos = Equipamento::ativos()->whereIn('rede_id', array_keys($tiposPorRede))
             ->where(fn ($q) => $q->whereDoesntHave('ap')->orWhere('id', $ap->equipamento_id))
             ->get()
-            ->each(fn ($e) => $e->tipos_ap = $tiposPorRede[$e->rede_id] ?? [])
+            // com tipo de AP no cadastro do equipamento, só esse tipo; sem tipo, os da rede
+            ->each(fn ($e) => $e->tipos_ap = $e->tipo_ap_id && $e->id !== $ap->equipamento_id
+                ? array_values(array_intersect($tiposPorRede[$e->rede_id] ?? [], [(int) $e->tipo_ap_id]))
+                : ($tiposPorRede[$e->rede_id] ?? []))
             ->sortBy('rotulo', SORT_NATURAL)
             ->values();
 

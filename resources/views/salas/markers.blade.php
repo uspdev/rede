@@ -80,7 +80,7 @@
 
             <!-- Ações: remover à esquerda; cancelar e salvar à direita -->
             <div style="display: flex; align-items: center; gap: 5px;">
-                <button type="submit" form="deleteForm" id="btnRemover" onclick="return confirm('Desvincular esta sala/ambiente da planta baixa?');" style="display: none; cursor: pointer; background: #fff; color: #dc3545; border: 1px solid #dc3545; border-radius: 3px;">Remover marcação</button>
+                <button type="submit" form="deleteForm" id="btnRemover" onclick="return confirm('Remover a marcação desta sala/ambiente da planta baixa?');" style="display: none; cursor: pointer; background: #fff; color: #dc3545; border: 1px solid #dc3545; border-radius: 3px;">Remover marcação</button>
                 <span style="flex: 1;"></span>
                 <button type="button" onclick="closeForm()" style="cursor: pointer;">Cancelar</button>
                 <button type="submit" id="btnSalvar" style="cursor: pointer;">Salvar Alterações</button>

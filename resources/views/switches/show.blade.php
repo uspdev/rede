@@ -38,10 +38,11 @@
             <div class="card-header bg-light d-flex justify-content-between align-items-center">
                 <h5 class="mb-0">Portas ({{ $switch->qtde_portas }})</h5>
                 <span class="text-muted small">
-                    {{ $conexoesPorPorta->count() }} conectada(s) a patch panel ·
+                    {{ $conexoesPorPorta->count() }} conectada(s) a patch panel (patch cord) ·
                     <a href="{{ route('racks.show', ['rack' => $switch->rack]) }}">conectar pelo diagrama do rack</a>
                 </span>
             </div>
+            @include('partials.termos-portas', ['classe' => 'px-3 py-2 border-bottom'])
             <div class="card-body p-0">
                 <div class="lote-barra d-flex flex-wrap align-items-center gap-2 px-3 py-2 border-bottom bg-body-tertiary">
                     <span class="small"><strong id="lote-qtd">0</strong> porta(s) selecionada(s)</span>
@@ -70,6 +71,7 @@
                                 <th>Status</th>
                                 <th>Patch Panel</th>
                                 <th>Sala/Ambiente</th>
+                                <th>Equipamento</th>
                                 <th>Tipo da porta (switch)</th>
                                 <th>Tipo de porta (patch panel)</th>
                             </tr>
@@ -80,6 +82,8 @@
                                 $conexao = $conexoesPorPorta->get($i);
                                 $vinculo = $conexao ? $vinculos->get($conexao->patch_panel_id . ':' . $conexao->porta_patch_panel) : null;
                                 $tipo = $vinculo?->tipoPorta;
+                                $equip = $equipamentosPorPorta->get($i);
+                                $equipDireto = $equip && $equip->network_switch_id === $switch->id;
                             @endphp
                             <tr>
                                 <td class="text-center"><input type="checkbox" class="form-check-input solto lote-check" autocomplete="off" value="{{ $i }}" aria-label="Selecionar porta {{ $i }}"></td>
@@ -87,6 +91,8 @@
                                 <td>
                                     @if($conexao)
                                         <span class="badge bg-success"><i class="fas fa-link"></i> Conectada</span>
+                                    @elseif($equipDireto)
+                                        <span class="badge bg-info"><i class="fas fa-plug"></i> Equipamento</span>
                                     @else
                                         <span class="badge bg-secondary">Livre</span>
                                     @endif
@@ -95,19 +101,17 @@
                                     @if($conexao)
                                         <div class="d-flex align-items-center gap-2 flex-wrap">
                                             <span>
-                                                <a href="{{ route('patch-panels.show', ['patchPanel' => $conexao->patchPanel]) }}">{{ $conexao->patchPanel->nome }}</a>
-                                                · porta <strong>{{ $conexao->porta_patch_panel }}</strong>
-                                                @if($conexao->patchPanel->rack_id !== $switch->rack_id)
-                                                    <small class="text-muted">(rack {{ $conexao->patchPanel->rack->nome }})</small>
-                                                @endif
+                                                <a href="{{ route('patch-panels.show', ['patchPanel' => $conexao->patchPanel]) }}" title="Patch panel {{ $conexao->patchPanel->nome }}, porta {{ $conexao->porta_patch_panel }}"><strong>{{ $conexao->rotuloPortaPP() }}</strong></a>
                                             </span>
                                             <button type="button" class="btn btn-sm btn-outline-danger py-0 px-2 btn-desconectar"
                                                     title="Desconectar do patch panel"
                                                     data-url="{{ route('conexoes.destroy', ['conexao' => $conexao]) }}"
-                                                    data-desc="porta {{ $i }} ↔ {{ $conexao->patchPanel->nome }} porta {{ $conexao->porta_patch_panel }}">
+                                                    data-desc="porta {{ $i }} ↔ {{ $conexao->rotuloPortaPP() }}">
                                                 <i class="fas fa-unlink"></i> Desconectar
                                             </button>
                                         </div>
+                                    @elseif($equipDireto)
+                                        <small class="text-muted">— equipamento ligado direto</small>
                                     @else
                                         <button type="button" class="btn btn-sm btn-outline-success py-0 px-2 btn-conectar" data-porta="{{ $i }}"
                                                 title="Conectar esta porta a uma porta de patch panel">
@@ -121,6 +125,15 @@
                                         @if($vinculo->sala->predio)
                                             <small class="text-muted">({{ $vinculo->sala->predio->nome }})</small>
                                         @endif
+                                    @else
+                                        -
+                                    @endif
+                                </td>
+                                <td>
+                                    @if($equip)
+                                        <a href="{{ route('equipamentos.show', ['equipamento' => $equip]) }}">{{ $equip->rotulo }}</a>
+                                        @if($equip->ip)<small class="text-muted">{{ $equip->ip }}</small>@endif
+                                        @unless($equipDireto)<small class="text-muted" title="Pelo patch panel">(pelo PP)</small>@endunless
                                     @else
                                         -
                                     @endif

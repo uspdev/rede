@@ -18,7 +18,7 @@
             'id' => $m->id,
             'x' => (float) $m->x,
             'y' => (float) $m->y,
-            'nome' => optional(optional($m->patchPanel)->rack)->nome . '-' . optional($m->patchPanel)->nome . '-' . $m->porta,
+            'nome' => $m->rotulo,
             'cor' => optional($m->tipoPorta)->cor ?: $corPadrao,
             'tipo' => (string) ($m->tipo_porta_id ?? 0),
             'fs' => (int) ($m->fontsize ?: 12),
@@ -126,7 +126,7 @@
                     </tr>
                     @foreach($pontosDaSala as $ponto)
                         <tr data-tipo="{{ $ponto->tipo_porta_id ?? 0 }}" data-tamanho="{{ $ponto->tamanho ?? 0 }}">
-                            <td><strong>{{ optional(optional($ponto->patchPanel)->rack)->nome }}-{{ optional($ponto->patchPanel)->nome }}-{{ $ponto->porta }}</strong></td>
+                            <td><strong>{{ $ponto->rotulo }}</strong></td>
                             <td><span class="badge"><span class="tri" style="--cor: {{ optional($ponto->tipoPorta)->cor ?: $corPadrao }}"></span>{{ optional($ponto->tipoPorta)->nome ?? 'Não definido' }}</span></td>
                             <td class="num">{{ $ponto->tamanho ? number_format($ponto->tamanho, 2, ',', '.') . ' m' : '—' }}</td>
                             <td>{{ $ponto->comentario ?: '—' }}</td>

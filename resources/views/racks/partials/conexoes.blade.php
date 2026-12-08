@@ -285,7 +285,7 @@
 
     function descricaoParceiro(c, kind) {
         return kind === 'sw'
-            ? `Patch panel ${c.ppLabel} · porta ${c.ppPorta}`
+            ? (c.ppRotulo || `Patch panel ${c.ppLabel} · porta ${c.ppPorta}`)
             : `${c.swLabel} · porta ${c.swPorta}`;
     }
 
@@ -670,7 +670,7 @@
     }
 
     async function desconectar(c) {
-        if (!confirm(`Desconectar ${c.swLabel} porta ${c.swPorta} ↔ patch panel ${c.ppLabel} porta ${c.ppPorta}?`)) return;
+        if (!confirm(`Desconectar ${c.swLabel} porta ${c.swPorta} ↔ ${c.ppRotulo || ('patch panel ' + c.ppLabel + ' porta ' + c.ppPorta)}?`)) return;
         try {
             await api('DELETE', `${URL_CONEXOES}/${c.id}`);
             conexoes.splice(conexoes.indexOf(c), 1);
@@ -701,7 +701,7 @@
             selecionada = el;
             el.classList.add('is-sel');
             root.classList.add(el.dataset.kind === 'sw' ? 'net-sel-sw' : 'net-sel-pp');
-            chip.textContent = `${el.dataset.kind === 'sw' ? '' : 'Patch panel '}${el.dataset.label} · porta ${el.dataset.porta} → escolha a outra ponta`;
+            chip.textContent = `${el.dataset.kind === 'sw' ? `${el.dataset.label} · porta ${el.dataset.porta}` : (el.dataset.rotulo || `Patch panel ${el.dataset.label} · porta ${el.dataset.porta}`)} → escolha a outra ponta`;
             chip.style.display = 'inline-block';
             return;
         }
@@ -913,7 +913,7 @@
         const c = conexaoDe(el);
         const info = document.getElementById('ps-pp');
         info.style.display = c ? '' : 'none';
-        if (c) info.textContent = `🔗 Ligada ao patch panel ${c.ppLabel}, porta ${c.ppPorta}`;
+        if (c) info.textContent = `🔗 Ligada à porta ${c.ppRotulo || (c.ppLabel + ' · ' + c.ppPorta)}`;
         tip.style.opacity = 0;
         fundoSw.classList.add('show');
     }

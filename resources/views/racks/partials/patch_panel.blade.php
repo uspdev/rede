@@ -161,6 +161,7 @@
                                              data-dev="{{ $patchPanel->id }}"
                                              data-porta="{{ $porta }}"
                                              data-label="{{ $patchPanel->nome }}"
+                                             data-rotulo="{{ $patchPanel->rotuloPorta($porta) }}"
                                              @if($info)
                                              data-sala-id="{{ $info['sala_id'] }}"
                                              data-tipo-id="{{ $info['tipo_id'] }}"
@@ -169,7 +170,7 @@
                                              data-tamanho="{{ $info['tamanho'] }}"
                                              data-marcada="{{ $info['marcada'] ? 1 : 0 }}"
                                              @endif
-                                             data-tip="Patch panel {{ $patchPanel->nome }} · porta {{ $porta }} · {{ $info['tip'] ?? 'sem sala/ambiente' }}">
+                                             data-tip="{{ $patchPanel->rotuloPorta($porta) }} · {{ $info['tip'] ?? 'sem sala/ambiente' }}">
                                             <span class="pp-num"><i></i>{{ $porta }}</span>
                                             <span class="pp-jack"></span>
                                         </div>
@@ -181,14 +182,14 @@
                 </div>
                 {{-- informações no espaço livre à direita das portas --}}
                 <div class="rk-info-in">
-                    <span title="Portas com sala/ambiente definida">{{ count($painel['portas']) }}/{{ $totalPortas }} portas localizadas</span>
-                    <span title="Portas com patch cord para um switch">{{ $patchPanel->conexoes_count }}/{{ $totalPortas }} portas conectadas</span>
+                    <span title="Portas vinculadas a uma sala/ambiente">{{ count($painel['portas']) }}/{{ $totalPortas }} portas vinculadas</span>
+                    <span title="Portas com patch cord conectado a um switch">{{ $patchPanel->conexoes_count }}/{{ $totalPortas }} portas conectadas</span>
                     <button type="button" class="btn btn-sm pp-ver-cabos ver-cabos rk-btn-cabos" data-pp="{{ $patchPanel->id }}"
                             title="Mostrar os patch cords deste patch panel até os switches">
                         <i class="fas fa-project-diagram"></i> <span class="rot-mostrar">Patch cords</span><span class="rot-ocultar">Ocultar</span>
                     </button>
                 </div>
-                <a class="rk-etiqueta" href="{{ route('patch-panels.show', ['patchPanel' => $patchPanel]) }}" title="Abrir o patch panel {{ $patchPanel->nome }}">{{ $patchPanel->nome }}</a>
+                <a class="rk-etiqueta" href="{{ route('patch-panels.show', ['patchPanel' => $patchPanel]) }}" title="Abrir o patch panel {{ $patchPanel->nome }} ({{ $patchPanel->rotuloIntervalo() }})">{{ $patchPanel->nome }}</a>
                 <div class="pp-ear"><span></span>@if(count($linhas) > 1)<span></span>@endif</div>
             </div>
         </div>
@@ -204,14 +205,14 @@
         @endforeach
         @if($temVinculoSemTipo || empty($legendaTipos))
             <span class="net-legend-item">
-                <span class="net-swatch" style="background: {{ $corPadraoVinculada }};"></span>Vinculada (sem tipo)
+                <span class="net-swatch" style="background: {{ $corPadraoVinculada }};"></span>Vinculada a sala (sem tipo)
             </span>
         @endif
         <span class="net-legend-item">
             <span class="pp-sem-sala">?</span>Sem sala/ambiente
         </span>
         <span class="net-legend-item">
-            <span class="net-legend-led" style="background: #2ecc71;"></span>Conectada a um switch
+            <span class="net-legend-led" style="background: #2ecc71;"></span>Conectada a um switch (patch cord)
         </span>
     </div>
     @endif
