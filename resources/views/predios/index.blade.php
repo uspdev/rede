@@ -67,9 +67,9 @@
                             $pct = $predio->portas_total ? round($predio->portas_na_planta * 100 / $predio->portas_total) : null;
                             $cor = $pct === null ? 'secondary' : ($pct >= 90 ? 'success' : ($pct >= 50 ? 'warning' : 'danger'));
                         @endphp
-                        <div class="predio-cobertura mt-3" title="Portas de patch panel do prédio marcadas em alguma planta">
+                        <div class="predio-cobertura mt-3" title="Portas de patch panel do prédio identificadas em alguma planta">
                             <div class="d-flex justify-content-between mb-1">
-                                <span><i class="fas fa-map-marker-alt"></i> Portas do patch panel na planta</span>
+                                <span><i class="fas fa-map-marker-alt"></i> Portas do patch panel identificadas na planta</span>
                                 @if($pct === null)
                                     <span>sem portas</span>
                                 @else

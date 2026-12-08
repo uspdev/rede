@@ -12,23 +12,29 @@ class PredioController extends Controller
     public function index()
     {
         Gate::authorize('admin');
-        // Portas de patch panel ocupadas (vinculadas a sala) por prédio do rack,
-        // e quantas delas já estão marcadas em alguma planta
-        $portas = DB::table('patch_panel_sala')
-            ->join('patch_panels', 'patch_panels.id', '=', 'patch_panel_sala.patch_panel_id')
+        // Total de portas físicas dos patch panels de cada prédio (prédio do rack)
+        $totais = DB::table('patch_panels')
             ->join('racks', 'racks.id', '=', 'patch_panels.rack_id')
             ->groupBy('racks.predio_id')
-            ->selectRaw('racks.predio_id, COUNT(*) as total, SUM(CASE WHEN patch_panel_sala.planta_id IS NOT NULL THEN 1 ELSE 0 END) as na_planta')
-            ->get()
-            ->keyBy('predio_id');
+            ->selectRaw('racks.predio_id, SUM(patch_panels.qtde_portas) as total')
+            ->pluck('total', 'predio_id');
+
+        // Portas de patch panel marcadas em alguma planta
+        $naPlanta = DB::table('patch_panel_sala')
+            ->join('patch_panels', 'patch_panels.id', '=', 'patch_panel_sala.patch_panel_id')
+            ->join('racks', 'racks.id', '=', 'patch_panels.rack_id')
+            ->whereNotNull('patch_panel_sala.planta_id')
+            ->groupBy('racks.predio_id')
+            ->selectRaw('racks.predio_id, COUNT(DISTINCT patch_panel_sala.patch_panel_id, patch_panel_sala.porta) as qtd')
+            ->pluck('qtd', 'predio_id');
 
         return view('predios.index',[
             'predios' => Predio::withCount(['salas', 'plantas', 'telecomRooms', 'aps'])
                 ->orderBy('nome')
                 ->get()
-                ->each(function ($predio) use ($portas) {
-                    $predio->portas_total = (int) ($portas[$predio->id]->total ?? 0);
-                    $predio->portas_na_planta = (int) ($portas[$predio->id]->na_planta ?? 0);
+                ->each(function ($predio) use ($totais, $naPlanta) {
+                    $predio->portas_total = (int) ($totais[$predio->id] ?? 0);
+                    $predio->portas_na_planta = (int) ($naPlanta[$predio->id] ?? 0);
                 }),
         ]);
     }
