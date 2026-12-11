@@ -36,6 +36,12 @@ class Rede extends Model implements \OwenIt\Auditing\Contracts\Auditable
         return $this->belongsToMany(User::class, 'rede_user')->withTimestamps()->orderBy('name');
     }
 
+    /** Prédios atendidos por esta rede (nenhum, um ou vários) */
+    public function predios()
+    {
+        return $this->belongsToMany(Predio::class)->withTimestamps()->orderBy('nome');
+    }
+
     public function user()
     {
         return $this->belongsTo(User::class);

@@ -39,6 +39,12 @@ class Predio extends Model implements \OwenIt\Auditing\Contracts\Auditable
         return $this->hasMany(Ap::class);
     }
 
+    /** Redes que atendem este prédio */
+    public function redes()
+    {
+        return $this->belongsToMany(Rede::class)->withTimestamps()->orderBy('nome');
+    }
+
     public function plantas()
     {
         return $this->hasMany(Planta::class);

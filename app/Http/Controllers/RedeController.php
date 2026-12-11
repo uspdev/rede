@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\RedeRequest;
+use App\Models\Predio;
 use App\Models\Rede;
 use App\Models\User;
 use App\Support\Auditoria;
@@ -18,7 +19,7 @@ class RedeController extends Controller
     {
         Gate::authorize('admin');
         return view('redes.index', [
-            'redes' => Rede::withCount('equipamentos')->orderBy('nome')->get(),
+            'redes' => Rede::withCount('equipamentos')->with('predios:id,nome')->orderBy('nome')->get(),
         ]);
     }
 
@@ -26,13 +27,17 @@ class RedeController extends Controller
     {
         Gate::authorize('admin');
         $rede = new Rede(['active_dhcp' => true, 'dhcpd_subnet_options' => 'deny unknown-clients;']);
-        return view('redes.form', ['rede' => $rede]);
+        return view('redes.form', ['rede' => $rede, 'predios' => Predio::orderBy('nome')->get(['id', 'nome'])]);
     }
 
     public function store(RedeRequest $request)
     {
         Gate::authorize('admin');
-        $rede = Rede::create($request->validated() + ['user_id' => auth()->id()]);
+        $rede = DB::transaction(function () use ($request) {
+            $rede = Rede::create(collect($request->validated())->except('predios')->all() + ['user_id' => auth()->id()]);
+            $this->trocarPredios($rede, $request->validated('predios', []));
+            return $rede;
+        });
         session()->flash('alert-success', 'Rede cadastrada com sucesso!');
         return redirect()->route('redes.show', $rede);
     }
@@ -80,12 +85,21 @@ class RedeController extends Controller
         Auditoria::registrar($rede, ['administradores' => $antes], ['administradores' => $nomes()]);
     }
 
+    /** Atualiza os prédios da rede e registra no log */
+    private function trocarPredios(Rede $rede, array $ids): void
+    {
+        $nomes = fn () => $rede->predios()->pluck('nome')->implode(', ');
+        $antes = $nomes();
+        $rede->predios()->sync($ids);
+        Auditoria::registrar($rede, ['predios' => $antes], ['predios' => $nomes()]);
+    }
+
     public function show(Rede $rede)
     {
         Gate::authorize('admin');
         $equipamentos = $rede->equipamentos()->get()->sortBy(fn ($e) => ip2long((string) $e->ip));
         return view('redes.show', [
-            'rede' => $rede->load('administradores'),
+            'rede' => $rede->load('administradores', 'predios'),
             'usuarios' => User::orderBy('name')->get(['id', 'name', 'codpes']),
             'equipamentos' => $equipamentos,
             'disponiveis' => NetworkOps::numberAvailableIPs($rede),
@@ -95,13 +109,16 @@ class RedeController extends Controller
     public function edit(Rede $rede)
     {
         Gate::authorize('admin');
-        return view('redes.form', ['rede' => $rede]);
+        return view('redes.form', ['rede' => $rede->load('predios'), 'predios' => Predio::orderBy('nome')->get(['id', 'nome'])]);
     }
 
     public function update(RedeRequest $request, Rede $rede)
     {
         Gate::authorize('admin');
-        $rede->update($request->validated());
+        DB::transaction(function () use ($request, $rede) {
+            $rede->update(collect($request->validated())->except('predios')->all());
+            $this->trocarPredios($rede, $request->validated('predios', []));
+        });
         session()->flash('alert-success', 'Rede atualizada com sucesso!');
         return redirect()->route('redes.show', $rede);
     }

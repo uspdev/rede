@@ -221,13 +221,14 @@
                                 </dd>
                             </dl>
                         </div>
+
+                        {{-- ligação física: os patch panels e switches dependem dos prédios da rede escolhida --}}
+                        @if($ligacao || $equipamento->patch_panel_id || $equipamento->network_switch_id)
+                            @include('equipamentos.partials.ligacao-form')
+                        @endif
                     </div>
                 </div>
             </div>
-
-            @if($ligacao || $equipamento->patch_panel_id || $equipamento->network_switch_id)
-                @include('equipamentos.partials.ligacao-form')
-            @endif
         </div>
 
         <div class="card-footer d-flex justify-content-end gap-2 bg-white">

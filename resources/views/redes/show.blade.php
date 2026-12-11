@@ -18,6 +18,14 @@
                     <dt class="col-sm-4">Rede</dt><dd class="col-sm-8"><code>{{ $rede->iprede }}/{{ $rede->cidr }}</code></dd>
                     <dt class="col-sm-4">Gateway</dt><dd class="col-sm-8">{{ $rede->gateway }}</dd>
                     <dt class="col-sm-4">VLAN</dt><dd class="col-sm-8">{{ $rede->vlan ?? '—' }}</dd>
+                    <dt class="col-sm-4">Prédios</dt>
+                    <dd class="col-sm-8">
+                        @forelse($rede->predios as $predio)
+                            <a href="{{ route('predios.show', $predio) }}" class="badge badge-light border text-decoration-none">{{ $predio->nome }}</a>
+                        @empty
+                            —
+                        @endforelse
+                    </dd>
                     <dt class="col-sm-4">IPs livres</dt><dd class="col-sm-8">{{ $disponiveis }}</dd>
                 </dl>
             </div>

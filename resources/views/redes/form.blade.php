@@ -36,6 +36,19 @@
                 </div>
             </div>
 
+            @php $selecionados = collect(old('predios', $rede->exists ? $rede->predios->pluck('id')->all() : []))->map(fn ($id) => (int) $id); @endphp
+            <div class="mt-3">
+                <label class="form-label" for="predios">Prédios atendidos</label>
+                <select class="form-control @error('predios') is-invalid @enderror @error('predios.*') is-invalid @enderror" id="predios" name="predios[]" multiple autocomplete="off">
+                    @foreach($predios as $predio)
+                        <option value="{{ $predio->id }}" @selected($selecionados->contains($predio->id))>{{ $predio->nome }}</option>
+                    @endforeach
+                </select>
+                @error('predios')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                @error('predios.*')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                <small class="text-muted">Opcional: deixe vazio se a rede não é de nenhum prédio específico.</small>
+            </div>
+
             <fieldset class="border rounded p-3 mt-4">
                 <legend class="w-auto px-2 h6 mb-0">Opções do DHCP</legend>
                 <div class="row g-3">
@@ -81,4 +94,15 @@
         </form>
     </div>
 </div>
+@endsection
+
+@section('javascripts_bottom')
+<script>
+// Criado no ready, depois do script do tema da USP (ver equipamentos/form)
+jQuery(function () {
+    if (jQuery.fn.select2) {
+        jQuery('#predios').select2({ language: 'pt-BR', width: '100%', placeholder: 'Nenhum prédio', closeOnSelect: false });
+    }
+});
+</script>
 @endsection

@@ -13,6 +13,7 @@ class PatchPanel extends Model implements \OwenIt\Auditing\Contracts\Auditable
         'rack_id',
         'qtde_portas',
         'user_id',
+        'ordem',
     ];
 
     public function conexoes()

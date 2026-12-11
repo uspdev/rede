@@ -16,7 +16,7 @@
 @if($ligacao)
     <input type="hidden" name="ligacao" value="1">
     <div class="row g-3">
-        <div class="col-md-6">
+        <div class="col-12">
             <label for="pp_id">Patch panel <span class="text-muted font-weight-normal">(tomada da sala)</span></label>
             <div class="d-flex gap-2">
                 <select name="pp_id" id="pp_id" class="form-control @error('pp_id') is-invalid @enderror" style="flex: 1;">
@@ -24,7 +24,7 @@
                     @foreach(collect($ligacao['patchPanels'])->groupBy('local') as $local => $lista)
                         <optgroup label="{{ $local ?: 'sem rack' }}">
                             @foreach($lista as $p)
-                                <option value="{{ $p['id'] }}" @selected($ppAtual === (string) $p['id'])>Patch panel {{ $p['nome'] }} ({{ $p['prefixo'] }}-1 a {{ $p['portas'] }})</option>
+                                <option value="{{ $p['id'] }}" data-predio="{{ $p['predio'] }}" @selected($ppAtual === (string) $p['id'])>Patch panel {{ $p['nome'] }} ({{ $p['prefixo'] }}-1 a {{ $p['portas'] }})</option>
                             @endforeach
                         </optgroup>
                     @endforeach
@@ -34,7 +34,7 @@
             @error('pp_id')<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
             @error('pp_porta')<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
         </div>
-        <div class="col-md-6">
+        <div class="col-12">
             <label for="sw_id">Switch</label>
             <div class="d-flex gap-2">
                 <select name="sw_id" id="sw_id" class="form-control @error('sw_id') is-invalid @enderror" style="flex: 1;">
@@ -42,7 +42,7 @@
                     @foreach(collect($ligacao['switches'])->groupBy('local') as $local => $lista)
                         <optgroup label="{{ $local ?: 'sem rack' }}">
                             @foreach($lista as $s)
-                                <option value="{{ $s['id'] }}" @selected($swAtual === (string) $s['id'])>{{ $s['nome'] }}</option>
+                                <option value="{{ $s['id'] }}" data-predio="{{ $s['predio'] }}" @selected($swAtual === (string) $s['id'])>{{ $s['nome'] }}</option>
                             @endforeach
                         </optgroup>
                     @endforeach
@@ -53,6 +53,7 @@
             @error('sw_porta')<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
         </div>
     </div>
+    <div id="lig-filtro" class="small text-muted mt-1" style="display: none;"></div>
     <div id="lig-resumo" class="small mt-2 p-2 rounded" style="background: #f8f9fb; border: 1px solid #e3e7ee;"></div>
 
     @push('ligacao-js')
@@ -118,6 +119,7 @@
             sw.value = c ? String(c[0]) : '';
             montarPortasSW(c ? c[1] : '');
             atualizarResumo();
+            if (typeof filtrarPorPredio === 'function') filtrarPorPredio();
         }
 
         function atualizarResumo() {
@@ -148,14 +150,43 @@
             resumo.innerHTML = html;
         }
 
-        pp.addEventListener('change', () => { montarPortasPP(''); seguirCabo(); });
+        // Só patch panels e switches nos prédios da rede escolhida. Rede sem prédio (ou nenhuma rede): nenhum.
+        // O que já está escolhido continua na lista, para não perder a ligação ao salvar.
+        const redeSel = document.getElementById('rede_id'), filtro = $('lig-filtro');
+        const prediosRede = D.prediosRede || {};
+        function filtrarPorPredio() {
+            const predios = (redeSel && prediosRede[redeSel.value]) || [];
+            [pp, sw].forEach(sel => {
+                sel.querySelectorAll('optgroup').forEach(g => {
+                    let visiveis = 0;
+                    g.querySelectorAll('option').forEach(o => {
+                        const ok = o.selected || predios.includes(Number(o.dataset.predio));
+                        o.hidden = !ok; o.disabled = !ok;
+                        if (ok) visiveis++;
+                    });
+                    g.hidden = visiveis === 0;
+                });
+            });
+            filtro.style.display = '';
+            filtro.innerHTML = !redeSel || !redeSel.value
+                ? '<i class="fas fa-info-circle"></i> Escolha a rede para ver os patch panels e switches dos prédios dela.'
+                : (predios.length
+                    ? '<i class="fas fa-filter"></i> Mostrando só patch panels e switches dos prédios da rede escolhida.'
+                    : '<i class="fas fa-exclamation-triangle text-warning"></i> A rede escolhida não tem prédio: associe prédios a ela no cadastro da rede para ligar o equipamento.');
+        }
+        if (redeSel) {
+            if (window.jQuery) jQuery(redeSel).on('change', filtrarPorPredio); else redeSel.addEventListener('change', filtrarPorPredio);
+        }
+
+        pp.addEventListener('change', () => { montarPortasPP(''); seguirCabo(); filtrarPorPredio(); });
         ppPorta.addEventListener('change', seguirCabo);
-        sw.addEventListener('change', () => { montarPortasSW(''); atualizarResumo(); });
+        sw.addEventListener('change', () => { montarPortasSW(''); atualizarResumo(); filtrarPorPredio(); });
         swPorta.addEventListener('change', atualizarResumo);
 
         montarPortasPP(INICIAL.ppPorta);
         montarPortasSW(INICIAL.swPorta);
         atualizarResumo();
+        filtrarPorPredio();
     })();
     </script>
     @endpush

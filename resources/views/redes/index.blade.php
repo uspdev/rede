@@ -27,6 +27,7 @@
                             <th>Nome</th>
                             <th>Rede</th>
                             <th>VLAN</th>
+                            <th>Prédios</th>
                             <th>Gateway</th>
                             <th class="text-right" title="Equipamentos ativos, com IP na rede">Equipamentos ativos</th>
                             <th>DHCP</th>
@@ -41,6 +42,13 @@
                                 </td>
                                 <td><code>{{ $rede->iprede }}/{{ $rede->cidr }}</code></td>
                                 <td>{{ $rede->vlan }}</td>
+                                <td class="small">
+                                    @forelse($rede->predios as $predio)
+                                        <a href="{{ route('predios.show', $predio) }}" class="badge badge-light border text-decoration-none">{{ $predio->nome }}</a>
+                                    @empty
+                                        <span class="text-muted">—</span>
+                                    @endforelse
+                                </td>
                                 <td>{{ $rede->gateway }}</td>
                                 <td class="text-right">{{ number_format($rede->equipamentos_count, 0, ',', '.') }}</td>
                                 <td>{!! $rede->active_dhcp ? '<span class="badge badge-success">ativa</span>' : '<span class="badge badge-light">fora</span>' !!}</td>
@@ -58,7 +66,7 @@
                     </tbody>
                     <tfoot>
                         <tr class="table-light font-weight-bold">
-                            <td colspan="5">Total</td>
+                            <td colspan="6">Total</td>
                             <td class="text-right">{{ number_format($redes->sum('equipamentos_count'), 0, ',', '.') }}</td>
                             <td colspan="2"></td>
                         </tr>

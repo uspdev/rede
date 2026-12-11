@@ -299,12 +299,12 @@ class EquipamentoController extends Controller
 
         $pps = \App\Models\PatchPanel::with('rack.predio', 'rack.telecomRoom')->get()
             ->sortBy(fn ($p) => [$local($p->rack), $p->ordem, $p->nome])
-            ->map(fn ($p) => ['id' => $p->id, 'nome' => $p->nome, 'local' => $local($p->rack), 'portas' => (int) $p->qtde_portas,
+            ->map(fn ($p) => ['id' => $p->id, 'nome' => $p->nome, 'local' => $local($p->rack), 'portas' => (int) $p->qtde_portas, 'predio' => $p->rack?->predio_id,
                 // rótulo das portas: prefixo-porta, ex.: TR1-A-2-5
                 'prefixo' => $p->prefixoPortas()])->values();
         $sws = \App\Models\NetworkSwitch::with('rack.predio', 'rack.telecomRoom', 'modeloSwitch')->get()
             ->sortBy(fn ($s) => [$local($s->rack), $s->ordem])
-            ->map(fn ($s) => ['id' => $s->id, 'nome' => $s->hostname, 'local' => $local($s->rack), 'portas' => (int) ($s->modeloSwitch?->qtde_portas ?: 24)])->values();
+            ->map(fn ($s) => ['id' => $s->id, 'nome' => $s->hostname, 'local' => $local($s->rack), 'portas' => (int) ($s->modeloSwitch?->qtde_portas ?: 24), 'predio' => $s->rack?->predio_id])->values();
 
         $outros = Equipamento::whereKeyNot($equipamento->id)
             ->where(fn ($q) => $q->whereNotNull('patch_panel_id')->orWhereNotNull('network_switch_id'))
@@ -316,6 +316,9 @@ class EquipamentoController extends Controller
                 ->sortBy(fn ($r) => [$r['local'], $r['nome']])->values(),
             'patchPanels' => $pps,
             'switches' => $sws,
+            // prédios de cada rede: "rede_id" => [predio_id, ...]; o formulário só mostra patch panels e switches deles
+            'prediosRede' => \App\Models\Rede::with('predios:id')->get()
+                ->mapWithKeys(fn ($r) => [$r->id => $r->predios->pluck('id')->all()]),
             // "pp:porta" => [sw, porta] e "sw:porta" => [pp, porta]
             'cabos' => \App\Models\Conexao::get()->mapWithKeys(fn ($c) => [
                 "pp{$c->patch_panel_id}:{$c->porta_patch_panel}" => [$c->network_switch_id, $c->porta_switch],
