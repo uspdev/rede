@@ -2,6 +2,7 @@
 
 @section('content')
 
+
 @if($prediosWifi->isNotEmpty())
 <style>
     .wifi-home { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; margin-bottom: 8px; }
@@ -100,5 +101,34 @@
 @empty
     <div class="alert alert-info">Nenhum prédio cadastrado ainda.</div>
 @endforelse
+
+@if($obras->isNotEmpty())
+<hr class="my-4">
+<style>
+    .obras-home { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; margin-bottom: 8px; }
+    .obra-card { border: 1px solid #e3e6ea; border-left: 5px solid #f59e0b; border-radius: 10px; background: #fff; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; transition: box-shadow .15s, transform .15s; }
+    .obra-card:hover { box-shadow: 0 .5rem 1.2rem rgba(0,0,0,.12); transform: translateY(-2px); }
+    .obra-card h5 { font-size: 1.05rem; margin: 0; }
+    .obra-card h5 a { color: inherit; text-decoration: none; }
+    .obra-card .local { font-size: 13px; color: #475569; }
+    .obra-card .nums { font-size: 12px; color: #64748b; }
+    .obra-card .acoes { display: flex; gap: 6px; margin-top: auto; }
+</style>
+<h4 class="mt-4 text-uppercase"><i class="fas fa-hard-hat"></i> Obras e reformas</h4>
+<p class="text-muted small mb-2">Plantas com as salas, os pontos de rede e a infraestrutura (eletrocalhas, canaletas, dutos) de cada obra em andamento.</p>
+<div class="obras-home">
+    @foreach($obras as $obra)
+        <div class="obra-card">
+            <h5><a href="{{ route('obras.show', $obra) }}">{{ $obra->titulo }}</a></h5>
+            <div class="local"><i class="fas fa-building"></i> {{ $obra->planta?->predio?->nome }} · {{ $obra->planta?->name }}@if($obra->empresa)<br><i class="fas fa-briefcase"></i> {{ $obra->empresa }}@endif</div>
+            <div class="nums">{{ $obra->salas_count }} sala(s) · {{ $obra->pontos_count }} ponto(s)@if($obra->percursos_count) · {{ $obra->percursos_count }} trecho(s) de infraestrutura @endif · atualizado em {{ $obra->updated_at?->format('d/m/Y') }}</div>
+            <div class="acoes">
+                <a href="{{ route('obras.show', $obra) }}" class="btn btn-sm btn-primary"><i class="fas fa-map-marked-alt"></i> Ver planta</a>
+                <a href="{{ route('obras.imprimir', $obra) }}" target="_blank" class="btn btn-sm btn-outline-primary"><i class="fas fa-file-pdf"></i> PDF</a>
+            </div>
+        </div>
+    @endforeach
+</div>
+@endif
 
 @endsection('content')

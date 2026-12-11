@@ -21,7 +21,7 @@ class PlantaPercursoController extends Controller
         $planta->load([
             'predio',
             'percursos',
-            'markers' => fn ($q) => $q->whereNotNull('x')->whereNotNull('y')->where('visible', true)->with(['patchPanel.rack', 'sala', 'tipoPorta']),
+            'markers' => fn ($q) => $q->whereNotNull('x')->whereNotNull('y')->with(['patchPanel.rack', 'sala', 'tipoPorta']),
             'salas' => fn ($q) => $q->whereNotNull('x')->whereNotNull('y'),
         ]);
 

@@ -14,6 +14,8 @@
     $recorte = $planta->estilosRecorte();
     $temRecorte = (bool) $planta->recorteValido();
     $escala = (float) ($planta->escala_marcadores ?? 1);
+    // fonte mais usada nos pontos desta planta (valor inicial do campo "fonte de todos")
+    $fonteComum = (int) ($markers->countBy(fn ($m) => (int) ($m->fontsize ?: 12))->sortDesc()->keys()->first() ?? 12);
 @endphp
 
 <style>
@@ -47,7 +49,7 @@
     /* Seleção, rótulo livre e destaque */
     .mk-page .marker-ponto.is-selecionado .marker-icone { filter: drop-shadow(0 0 2px #0d6efd) drop-shadow(0 0 4px #0d6efd); }
     .mk-page .marker-ponto.is-selecionado .marker-label { outline: 1px dashed #0d6efd; outline-offset: 2px; }
-    .mk-page .marker-livre .marker-label { pointer-events: auto !important; cursor: move; }
+    .mk-page .pos-livre .marker-label { pointer-events: auto !important; cursor: move; }
 
     /* Recorte */
     #recorte-overlay { position: absolute; inset: 0; z-index: 50; cursor: crosshair; display: none; }
@@ -72,10 +74,15 @@
         <button type="button" id="btnZoomReset">Redefinir zoom</button>
     </div>
 
-    <div class="grupo" title="Tamanho de todas as marcações desta planta (multiplica o tamanho de cada ponto)">
-        <label for="escala" style="margin: 0;">Tamanho geral</label>
-        <input type="range" id="escala" min="0.3" max="3" step="0.1" value="{{ $escala }}">
-        <span id="escalaValor" style="min-width: 34px;">{{ number_format($escala, 1, ',', '') }}×</span>
+    <div class="grupo" title="Muda a fonte de TODOS os pontos desta planta de uma vez (cada ponto ainda pode ter a sua)">
+        <label for="fonteGlobal" style="margin: 0;">Fonte de todos os pontos</label>
+        <input type="number" id="fonteGlobal" min="2" max="50" value="{{ $fonteComum }}" style="width: 56px; padding: 2px 4px;">
+        <span>px</span>
+        <button type="button" id="btnFonteGlobal">Aplicar</button>
+    </div>
+
+    <div class="grupo">
+        <button type="button" id="btnTravar" title="Travado: as marcações não saem do lugar ao arrastar a planta ou dar zoom. Destrave para mover."></button>
     </div>
 
     <div class="grupo" id="grupoRecorte">
@@ -90,7 +97,7 @@
     </div>
 
     <span class="mk-ajuda" id="ajuda">
-        Clique num ponto para editar · arraste para mover · setas ajustam 1px (Shift: 10px) · Esc solta a seleção
+        Clique num ponto para editar · com as posições destravadas: arraste para mover, setas ajustam 1px (Shift: 10px) · Esc solta a seleção
     </span>
 </div>
 
@@ -293,6 +300,8 @@
 
 <div class="mk-toast" id="mkToast"></div>
 
+@include('plantas.partials.trava-marcacoes-js')
+@include('plantas.partials.ancorar-marcacoes-js')
 <script>
     const plantaMarkUrl = @json(route('plantas.mark.update', ['planta' => $planta]));
     const plantaConfigUrl = @json(route('plantas.config', ['planta' => $planta]));
@@ -355,25 +364,8 @@
         return canvasMedida.measureText(texto).width;
     }
 
-    /**
-     * Nos modos direita/esquerda/acima/abaixo, o x/y salvo é o CENTRO da caixa ícone + rótulo.
-     * Dado onde o ÍCONE deve ficar, calcula esse centro (para o ícone cair exatamente no lugar).
-     * No modo livre, o x/y é o próprio ícone.
-     */
-    function xyParaIcone(iconePct, nome, fontsize, pos) {
-        if (pos === 'livre') return iconePct;
-        const k = escalaAtual();
-        const fs = fontsize * k;
-        const espaco = Math.max(2, Math.round(fontsize * 0.3)) * k;
-        const desloc = (espaco + larguraTexto(nome, fs)) / 2; // px sem zoom
-        const w = svgImage.offsetWidth, h = svgImage.offsetHeight;
-        const p = { ...iconePct };
-        if (pos === 'right') p.x += desloc / w * 100;
-        else if (pos === 'left') p.x -= desloc / w * 100;
-        else if (pos === 'top') p.y -= desloc / h * 100;
-        else if (pos === 'bottom') p.y += desloc / h * 100;
-        return p;
-    }
+    // O x/y salvo é sempre o centro do ícone (a legenda é posicionada a partir dele)
+    function xyParaIcone(iconePct) { return iconePct; }
 
     // Deslocamento atual do rótulo em relação ao ícone, em "em" (para o modo livre)
     function deslocRotulo(marker) {
@@ -424,7 +416,7 @@
     // ================== Estado do marcador (para mover/desfazer) ==================
     function estadoDe(marker) {
         const e = { id: marker.dataset.id, x: parseFloat(marker.style.left), y: parseFloat(marker.style.top) };
-        if (marker.classList.contains('marker-livre')) {
+        if (marker.classList.contains('pos-livre')) {
             e.dx = parseFloat(marker.dataset.dx);
             e.dy = parseFloat(marker.dataset.dy);
         }
@@ -487,6 +479,11 @@
             return;
         }
         if (!selecionado || emCampo || modoRecorte) return;
+        if (travado.ligado && ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) {
+            e.preventDefault();
+            toast('Posições travadas: destrave para mover.', 'info');
+            return;
+        }
 
         const passos = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
         if (!passos[e.key]) return;
@@ -671,7 +668,7 @@
         posicionarPopover(event);
     }
 
-    // Antes de enviar: mantém o ícone no lugar mesmo mudando a posição do rótulo/fonte
+    // Antes de enviar: o ícone fica exatamente onde está (x/y = centro do ícone), mude a legenda ou a fonte
     mainForm.addEventListener('submit', function (e) {
         if (!formContexto) return;
         const pos = document.getElementById('label_position').value;
@@ -689,7 +686,7 @@
         if (formContexto.modo === 'criar') {
             const opt = selectPonto.options[selectPonto.selectedIndex];
             const nome = opt ? (opt.dataset.nome || opt.text.trim()) : '';
-            const p = xyParaIcone(formContexto.icone, nome, fontsize, pos);
+            const p = xyParaIcone(formContexto.icone);
             inX.value = p.x.toFixed(2);
             inY.value = p.y.toFixed(2);
             if (pos === 'livre') { inDx.value = '2.2'; inDy.value = '-1.6'; }
@@ -697,14 +694,11 @@
         }
 
         const m = formContexto.marker;
-        const mudou = pos !== formContexto.posOriginal || String(fontsize) !== String(formContexto.fontsizeOriginal);
-        if (!mudou) return; // nada que afete a posição: mantém x/y exatamente como estão
+        // o ícone não se mexe: o x/y salvo continua o mesmo
+        inX.value = parseFloat(m.style.left).toFixed(2);
+        inY.value = parseFloat(m.style.top).toFixed(2);
 
-        const p = xyParaIcone(formContexto.icone, formContexto.nome, fontsize, pos);
-        inX.value = p.x.toFixed(2);
-        inY.value = p.y.toFixed(2);
-
-        if (pos === 'livre') {
+        if (pos === 'livre' && formContexto.posOriginal !== 'livre') {
             // o rótulo continua onde estava, agora ligado por linha guia
             const d = formContexto.posOriginal === 'livre'
                 ? { dx: parseFloat(m.dataset.dx), dy: parseFloat(m.dataset.dy) }
@@ -755,12 +749,14 @@
             marker.setAttribute('title', tooltipText);
 
             marker.addEventListener('pointerdown', function(e) {
+                // travado: o arraste move a planta (panzoom), nunca a marcação; o clique abre a edição
+                if (travado.ligado) { travado.avisar(); return; }
                 e.stopPropagation(); // Impede que o panzoom arraste o mapa
                 e.preventDefault();  // Evita a seleção de texto nativa do navegador que bloqueia o drag
                 if (modoRecorte) return;
 
                 const currentMarker = this;
-                const arrastandoRotulo = currentMarker.classList.contains('marker-livre') && e.target.closest('.marker-label');
+                const arrastandoRotulo = currentMarker.classList.contains('pos-livre') && e.target.closest('.marker-label');
                 const inicio = estadoDe(currentMarker);
                 let isMove = false;
                 const startX = e.clientX;
@@ -937,7 +933,7 @@
             if (!r.ok) throw new Error(await mensagemErro(r, 'Erro ao vincular a porta à sala.'));
             const { id, criado } = await r.json();
 
-            const p = xyParaIcone(ctx.icone, alvo.nome, fontsize, pos);
+            const p = xyParaIcone(ctx.icone);
             const dados = { x: p.x, y: p.y, fontsize: Math.round(fontsize), label_position: pos };
             if (pos === 'livre') { dados.dx = 2.2; dados.dy = -1.6; }
             try {
@@ -961,27 +957,20 @@
         }
     }
 
-    // ================== Tamanho geral das marcações ==================
-    (function () {
-        const range = document.getElementById('escala');
-        const valor = document.getElementById('escalaValor');
-        let timer = null;
-        range.addEventListener('input', function () {
-            const k = parseFloat(this.value);
-            panzoomTarget.style.setProperty('--escala-marcadores', k);
-            valor.textContent = k.toFixed(1).replace('.', ',') + '×';
-            window.atualizarLinhasGuia(panzoomTarget);
-            clearTimeout(timer);
-            timer = setTimeout(async () => {
-                const r = await fetch(plantaConfigUrl, {
-                    method: 'PUT',
-                    headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': csrfToken },
-                    body: JSON.stringify({ escala_marcadores: k }),
-                });
-                toast(r.ok ? 'Tamanho geral salvo' : 'Erro ao salvar o tamanho', r.ok ? 'ok' : 'err');
-            }, 600);
+    // ================== Fonte de todos os pontos ==================
+    document.getElementById('btnFonteGlobal').addEventListener('click', async function () {
+        const fs = parseInt(document.getElementById('fonteGlobal').value, 10);
+        if (!(fs >= 2 && fs <= 50)) { toast('A fonte deve ficar entre 2 e 50 px.', 'err'); return; }
+        if (!confirm(`Mudar a fonte de TODOS os pontos desta planta para ${fs} px?`)) return;
+        const r = await fetch(@json(route('plantas.fonte-marcacoes', ['planta' => $planta])), {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': csrfToken },
+            body: JSON.stringify({ tipo: 'pontos', fontsize: fs }),
         });
-    })();
+        if (!r.ok) { toast(await mensagemErro(r, 'Erro ao mudar a fonte.'), 'err'); return; }
+        salvarZoom();
+        window.location.reload();   // os ícones ficam no mesmo lugar: só a fonte muda
+    });
 
     // ================== Recorte das bordas ==================
     const moldura = document.getElementById('moldura');
@@ -1091,11 +1080,21 @@
         });
     }
 
-    // Inicialização
-    if (svgImage.complete) {
+    // Inicialização: marcações antigas viram "presas pelo ícone" (uma vez só) e então a planta interativa
+    async function iniciar() {
+        try {
+            if (await window.ancorarMarcacoesAntigas(@json(route('plantas.ancorar-marcacoes', ['planta' => $planta])), csrfToken)) {
+                window.location.reload();
+                return;
+            }
+        } catch (e) { console.error(e); }
         initPanzoom();
+        travado.desenhar();
+    }
+    if (svgImage.complete) {
+        iniciar();
     } else {
-        svgImage.addEventListener('load', initPanzoom);
+        svgImage.addEventListener('load', iniciar);
     }
 
     // Ao enviar o formulário (recarrega a página), preserva o zoom

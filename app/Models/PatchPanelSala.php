@@ -26,13 +26,13 @@ class PatchPanelSala extends Pivot implements \OwenIt\Auditing\Contracts\Auditab
         'planta_id',
         'fontsize',
         'label_position',
-        'visible',
         'label_dx',
         'label_dy',
+        'ancora_icone',
     ];
 
     protected $casts = [
-        'visible' => 'boolean',
+        'ancora_icone' => 'boolean',
     ];
 
     public function tipoPorta()

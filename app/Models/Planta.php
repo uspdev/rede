@@ -15,7 +15,6 @@ class Planta extends Model implements \OwenIt\Auditing\Contracts\Auditable
         'wifi_config' => 'array',
         'escala_m_por_unidade' => 'float',
         'escala_marcadores' => 'float',
-        'public' => 'boolean',
     ];
 
     private ?array $viewBoxCache = null;
@@ -31,6 +30,11 @@ class Planta extends Model implements \OwenIt\Auditing\Contracts\Auditable
     public function markers()
     {
         return $this->hasMany(PatchPanelSala::class, 'planta_id');
+    }
+
+    public function relatoriosObra()
+    {
+        return $this->hasMany(RelatorioObra::class);
     }
 
     public function salas()

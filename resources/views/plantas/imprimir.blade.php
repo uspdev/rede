@@ -160,6 +160,10 @@
     <p style="text-align: center; color: #64748b;">Este prédio não tem plantas cadastradas.</p>
 @endif
 
+@isset($relatorio)
+    @include('relatorios-obra.partials.capa-impressao', ['relatorio' => $relatorio, 'item' => $itens[0]])
+@endisset
+
 @foreach($itens as $idx => $item)
     @include('plantas.partials.impressao-planta', array_merge($item, ['idx' => $idx]))
 @endforeach
@@ -343,14 +347,27 @@
                 if (!dentro(cx, cy, unidade * 10)) return;
                 const f = unidade * (s.fs / 12) * 1.15;
                 const g = el('g', { transform: `translate(${cx},${cy})` }, svg);
+                if (s.fora) g.setAttribute('opacity', '0.4'); // relatório de obra: sala fora da obra (só orientação)
                 el('path', {
                     d: 'M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5z',
                     transform: `translate(${-f * 0.5},${-f * 0.5}) scale(${f / 24})`,
                     fill: '#2563eb', stroke: '#fff', 'stroke-width': 2,
                 }, g);
                 if (opcoes.semRotulos) return;
+                // legenda no lado escolhido (como na tela)
+                let ax = f * 0.6, ay = f * 0.35, anchor = 'start';
+                if (s.pos === 'livre') {
+                    ax = s.dx * f; ay = s.dy * f; anchor = 'middle';
+                    el('line', {
+                        x1: 0, y1: 0, x2: ax, y2: ay, stroke: '#334155',
+                        'stroke-width': f * 0.07, 'stroke-dasharray': `${f * 0.25} ${f * 0.17}`,
+                    }, g).parentNode.insertBefore(g.lastChild, g.firstChild);
+                    ay += f * 0.35;
+                } else if (s.pos === 'left') { ax = -f * 0.6; anchor = 'end'; }
+                else if (s.pos === 'top') { ax = 0; ay = -f * 0.65; anchor = 'middle'; }
+                else if (s.pos === 'bottom') { ax = 0; ay = f * 1.35; anchor = 'middle'; }
                 const t = el('text', {
-                    x: f * 0.6, y: f * 0.35, 'font-size': f, 'font-family': 'Arial, sans-serif',
+                    x: ax, y: ay, 'text-anchor': anchor, 'font-size': f, 'font-family': 'Arial, sans-serif',
                     'font-weight': 'bold', fill: '#1d4ed8', stroke: '#fff', 'stroke-width': f * 0.22,
                     'paint-order': 'stroke', 'stroke-linejoin': 'round',
                 }, g);
@@ -597,6 +614,11 @@
             folhas.appendChild(folha);
             return folha;
         };
+        // Relatório de obra: folha de rosto com a descrição e o resumo
+        if ($('tpl-capa')) {
+            const f = $('tpl-capa').content.cloneNode(true).querySelector('.folha');
+            novaFolha('portrait', 'tabela').replaceChildren(...f.childNodes);
+        }
         const folhaPlanta = (P, orient, rotulo, R, opcoes, infoFolha) => {
             const folha = novaFolha(orient);
             const box = document.createElement('div');

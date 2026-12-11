@@ -14,6 +14,9 @@
                         <i class="fas fa-print"></i> Imprimir todas as plantas
                     </a>
                 @endif
+                <a href="{{ route('predios.relatorios-obra', ['predio' => $predio]) }}" class="btn btn-outline-dark">
+                    <i class="fas fa-hard-hat"></i> Relatórios de obra
+                </a>
                 <a href="{{ route('home') }}" class="btn btn-secondary">
                     <i class="fas fa-arrow-left"></i> Voltar
                 </a>
@@ -52,6 +55,9 @@
                         </a>
                         <a href="{{ route('plantas.wifi', ['planta' => $planta]) }}" class="btn btn-primary btn-sm" title="Posicionar APs e ver a cobertura Wi-Fi">
                             <i class="fas fa-wifi"></i> Wi-Fi
+                        </a>
+                        <a href="{{ route('relatorios-obra.create', ['planta' => $planta->id]) }}" class="btn btn-warning btn-sm" title="Mostrar parte desta planta (salas, pontos, eletrocalhas) para a empresa de uma obra">
+                            <i class="fas fa-hard-hat"></i> Relatório de obra
                         </a>
                         <form action="{{ route('plantas.destroy', ['predio' => $planta->predio_id, 'planta' => $planta]) }}" method="post" class="d-inline">
                             @csrf

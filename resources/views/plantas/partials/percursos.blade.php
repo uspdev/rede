@@ -10,7 +10,7 @@
          style="position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible;">
         @foreach($percursos as $percurso)
             @php $e = $percurso->estilo(); @endphp
-            <g class="percurso" data-tipo="{{ $percurso->tipo }}">
+            <g class="percurso" data-id="{{ $percurso->id }}" data-tipo="{{ $percurso->tipo }}">
                 <polyline points="{{ $percurso->pontosSvg() }}" fill="none" stroke="rgba(0,0,0,.35)"
                           stroke-width="{{ $e['largura'] + 1 }}" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke" />
                 <polyline points="{{ $percurso->pontosSvg() }}" fill="none" stroke="{{ $e['cor'] }}"
@@ -24,7 +24,7 @@
         @foreach($percursos->values() as $i => $percurso)
             @php $m = $percurso->meio($aspecto); $e = $percurso->estilo(); @endphp
             @if($m)
-                <span class="percurso-num" data-tipo="{{ $percurso->tipo }}" title="{{ $e['nome'] }}{{ $percurso->descricao ? ' — ' . $percurso->descricao : '' }}"
+                <span class="percurso-num" data-id="{{ $percurso->id }}" data-tipo="{{ $percurso->tipo }}" title="{{ $e['nome'] }}{{ $percurso->descricao ? ' — ' . $percurso->descricao : '' }}"
                       style="left: {{ round($m[0], 3) }}%; top: {{ round($m[1], 3) }}%; background: {{ $e['cor'] }};">{{ $i + 1 }}</span>
             @endif
         @endforeach

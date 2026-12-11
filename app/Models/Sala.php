@@ -17,6 +17,14 @@ class Sala extends Model implements \OwenIt\Auditing\Contracts\Auditable
         'x',
         'y',
         'fontsize',
+        'label_position',
+        'label_dx',
+        'label_dy',
+        'ancora_icone',
+    ];
+
+    protected $casts = [
+        'ancora_icone' => 'boolean',
     ];
 
     public function predio()

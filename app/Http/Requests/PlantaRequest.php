@@ -29,7 +29,6 @@ class PlantaRequest extends FormRequest
             'name'      => 'required|string|max:255',
             'planta'    => [$plantaRule, 'file', 'mimes:svg'],
             'predio_id' => 'required|exists:predios,id',
-            'public'    => 'nullable|boolean',
         ];
     }
 }

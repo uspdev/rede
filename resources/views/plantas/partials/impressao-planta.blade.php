@@ -1,8 +1,10 @@
 {{--
     Dados de UMA planta para a página de impressão (plantas.imprimir).
     Variáveis: $idx, $planta, $markers, $salas, $percursos, $viewBox, $publicUrl
+    Opcionais: $urlImagem (imagem pública da planta), $tituloPlanta (título no lugar do nome da planta)
 --}}
 @php
+    $tituloPlanta = $tituloPlanta ?? $planta->name;
     $corPadrao = '#ef4444'; // mesma cor usada nas outras telas para ponto sem tipo
 
     $config = [
@@ -11,9 +13,9 @@
         'vb' => $viewBox,
         'escala' => (float) ($planta->escala_marcadores ?? 1),
         'recorte' => $planta->recorteValido(),
-        'urlImagem' => route('plantas.show', ['predio' => $planta->predio_id, 'planta' => $planta]),
-        'titulo' => $planta->name,
-        'predio' => optional($planta->predio)->nome ?? '—',
+        'urlImagem' => $urlImagem ?? route('plantas.show', ['predio' => $planta->predio_id, 'planta' => $planta]),
+        'titulo' => $tituloPlanta,
+        'predio' => (optional($planta->predio)->nome ?? '—') . ($tituloPlanta !== $planta->name ? ' · Planta: ' . $planta->name : ''),
         'pontos' => $markers->map(fn ($m) => [
             'id' => $m->id,
             'x' => (float) $m->x,
@@ -32,6 +34,10 @@
             'y' => (float) $s->y,
             'nome' => $s->nome,
             'fs' => (int) ($s->fontsize ?: 12),
+            'pos' => $s->label_position ?: 'right',
+            'dx' => (float) ($s->label_dx ?? 2.2),
+            'dy' => (float) ($s->label_dy ?? -1.6),
+            'fora' => isset($salasDestaque) && !in_array($s->id, $salasDestaque),
         ])->values(),
         'tipos' => $markers->groupBy(fn ($m) => (string) ($m->tipo_porta_id ?? 0))
             ->map(fn ($grupo, $id) => [
@@ -52,8 +58,8 @@
 
 {{--
     Área invisível com os MESMOS marcadores da tela (mesmos partials/CSS).
-    Na tela, o x/y salvo é o centro do conjunto "ícone + nome"; o JS mede onde
-    o ícone realmente fica para posicioná-lo igual na impressão.
+    O JS mede onde o ícone realmente fica (nas marcações antigas o x/y era o centro
+    do conjunto "ícone + nome"; nas novas já é o ícone) para posicioná-lo igual na impressão.
 --}}
 <div class="medicao" id="medicao-{{ $idx }}" aria-hidden="true" style="--escala-marcadores: {{ $planta->escala_marcadores ?? 1 }};">
     @include('plantas.partials.markers', ['markers' => $markers])
@@ -64,8 +70,8 @@
     <div class="folha tabela">
         <div class="cabecalho">
             <div>
-                <h1>{{ $planta->name }} — Infraestrutura</h1>
-                <div class="sub">Prédio: {{ optional($planta->predio)->nome ?? '—' }} · eletrocalhas, canaletas e dutos</div>
+                <h1>{{ $tituloPlanta }} — Infraestrutura</h1>
+                <div class="sub">Prédio: {{ optional($planta->predio)->nome ?? '—' }} · Planta: {{ $planta->name }} · eletrocalhas, canaletas e dutos</div>
             </div>
             <div class="dir">Gerado em {{ now()->format('d/m/Y H:i') }}</div>
         </div>
@@ -107,8 +113,8 @@
     <div class="folha tabela">
         <div class="cabecalho">
             <div>
-                <h1>{{ $planta->name }} — Pontos</h1>
-                <div class="sub">Prédio: {{ optional($planta->predio)->nome ?? '—' }}</div>
+                <h1>{{ $tituloPlanta }} — Pontos</h1>
+                <div class="sub">Prédio: {{ optional($planta->predio)->nome ?? '—' }} · Planta: {{ $planta->name }}</div>
             </div>
             <div class="dir">Gerado em {{ now()->format('d/m/Y H:i') }}</div>
         </div>
@@ -133,7 +139,7 @@
                         </tr>
                     @endforeach
                 @empty
-                    <tr><td colspan="4">Nenhum ponto visível nesta planta.</td></tr>
+                    <tr><td colspan="4">Nenhum ponto.</td></tr>
                 @endforelse
             </tbody>
             <tfoot>

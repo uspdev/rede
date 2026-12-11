@@ -29,7 +29,7 @@ class PredioController extends Controller
             ->pluck('qtd', 'predio_id');
 
         return view('predios.index',[
-            'predios' => Predio::withCount(['salas', 'plantas', 'telecomRooms', 'aps'])
+            'predios' => Predio::withCount(['salas', 'plantas', 'telecomRooms', 'aps', 'relatoriosObra'])
                 ->orderBy('nome')
                 ->get()
                 ->each(function ($predio) use ($totais, $naPlanta) {

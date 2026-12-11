@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Predio;
+use App\Models\RelatorioObra;
 
 class IndexController extends Controller
 {
@@ -29,7 +30,14 @@ class IndexController extends Controller
             ->orderBy('nome')
             ->get();
 
-        return view('index', ['predios' => $predios, 'prediosWifi' => $prediosWifi]);
+        // Relatórios de obra ativos: públicos, para quem vai executar a obra
+        $obras = RelatorioObra::ativos()
+            ->with('planta.predio')
+            ->withCount(['pontos', 'salas', 'percursos'])
+            ->orderByDesc('updated_at')
+            ->get();
+
+        return view('index', ['predios' => $predios, 'prediosWifi' => $prediosWifi, 'obras' => $obras]);
 
     }
 }

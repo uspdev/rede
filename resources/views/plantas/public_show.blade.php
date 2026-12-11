@@ -5,27 +5,38 @@
 <script src="https://unpkg.com/@panzoom/panzoom@4.5.1/dist/panzoom.min.js"></script>
 
 @php
+    // Também serve ao relatório de obra (público): $relatorio, $urlImagem, $imprimirUrl, $salasPlanta
+    $relatorio = $relatorio ?? null;
+    $urlImagem = $urlImagem ?? route('plantas.show', ['predio' => $planta->predio_id, 'planta' => $planta]);
+    $imprimirUrl = $imprimirUrl ?? route('plantas.imprimir', ['planta' => $planta]);
+    $salasPlanta = $salasPlanta ?? $planta->salas;
+    $salasDoRelatorio = $relatorio ? $relatorio->salas->pluck('id')->all() : null;
     // Obtém os tipos de porta únicos presentes nos pontos
     $tiposPorta = $markers->pluck('tipoPorta')->unique('id')->filter();
 @endphp
 
 <div class="container-fluid py-3">
+    @if($relatorio)
+        @include('relatorios-obra.partials.cabecalho-publico', ['relatorio' => $relatorio, 'planta' => $planta, 'markers' => $markers, 'percursos' => $percursos])
+    @endif
     <!-- Controles Superiores -->
     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
         <!-- Botão Voltar (a lista de plantas é só para admin) -->
-        @can('admin')
+        @if($relatorio)
+            <span class="text-muted small"><i class="fas fa-map"></i> Planta {{ $planta->name }} · {{ $planta->predio?->nome }}</span>
+        @elsecan('admin')
             <a href="{{ route('plantas.index', ['predio' => $planta->predio_id]) }}" style="text-decoration: none; color: #000; background-color: #f0f0f0; padding: 6px 12px; border-radius: 4px; font-size: 14px;">
                 &larr; Voltar
             </a>
         @else
             <h1 class="h5 mb-0">{{ $planta->name }} <small class="text-muted">· {{ $planta->predio?->nome }}</small></h1>
-        @endcan
+        @endif
 
         <!-- Lado Direito: Controles de Zoom + Botão PDF -->
         <div style="display: flex; gap: 10px; align-items: center;">
             
             <!-- Botão Gerar PDF -->
-            <a href="{{ route('plantas.imprimir', ['planta' => $planta]) }}" target="_blank" style="text-decoration: none; color: #fff; background-color: #0d6efd; padding: 6px 12px; border-radius: 4px; font-size: 13px; font-weight: bold; display: flex; align-items: center; gap: 5px;">
+            <a href="{{ $imprimirUrl }}" target="_blank" style="text-decoration: none; color: #fff; background-color: #0d6efd; padding: 6px 12px; border-radius: 4px; font-size: 13px; font-weight: bold; display: flex; align-items: center; gap: 5px;">
                 🖨 Imprimir / PDF
             </a>
 
@@ -85,9 +96,9 @@
                             </span>
                         @endif
                     @endforeach
-                    @can('admin')
+                    @if(!$relatorio && Gate::allows('admin'))
                         <a href="{{ route('plantas.percursos', ['planta' => $planta]) }}" class="ml-auto small"><i class="fas fa-pen"></i> editar infraestrutura</a>
-                    @endcan
+                    @endif
                 </div>
                 <script>
                     document.getElementById('mostrar-infra').addEventListener('change', function () {
@@ -114,14 +125,14 @@
             <div class="planta-moldura" style="{{ $recorte['moldura'] }}">
                 <div class="planta-camada" style="{{ $recorte['camada'] }}">
                     <!-- Imagem SVG da Planta Baixa -->
-                    <img id="svg-image" src="{{ route('plantas.show', ['predio' => $planta->predio_id, 'planta' => $planta]) }}" style="width: 100%; height: {{ $planta->recorteValido() ? '100%' : 'auto' }}; display: block; user-select: none;" draggable="false" alt="{{ $planta->name }}">
+                    <img id="svg-image" src="{{ $urlImagem }}" style="width: 100%; height: {{ $planta->recorteValido() ? '100%' : 'auto' }}; display: block; user-select: none;" draggable="false" alt="{{ $planta->name }}">
 
                     <!-- Camada de infraestrutura (eletrocalhas, canaletas, dutos) -->
                     @include('plantas.partials.percursos', ['percursos' => $percursos, 'numerar' => true])
 
                     <!-- Renderização dos Marcadores Visíveis -->
                     @include('plantas.partials.markers', ['markers' => $markers])
-                    @include('salas.partials.markers', ['salas' => $planta->salas])
+                    @include('salas.partials.markers', ['salas' => $salasPlanta])
                 </div>
             </div>
         </div>
@@ -132,15 +143,15 @@
         <div class="card shadow-sm mb-4" id="tabela-infra">
             <div class="card-header bg-light d-flex justify-content-between align-items-center">
                 <h5 class="card-title mb-0"><i class="fas fa-route"></i> Infraestrutura — eletrocalhas, canaletas e dutos</h5>
-                @can('admin')
+                @if(!$relatorio && Gate::allows('admin'))
                     <a href="{{ route('plantas.percursos', ['planta' => $planta]) }}" class="btn btn-sm btn-outline-secondary"><i class="fas fa-pen"></i> Editar</a>
-                @endcan
+                @endif
             </div>
             <div class="card-body p-0">
                 <div class="table-responsive">
                     <table class="table table-sm table-hover align-middle mb-0">
                         <thead class="table-light">
-                            <tr><th style="width: 60px;">Nº</th><th style="width: 180px;">Tipo</th><th>Descrição / comentário</th></tr>
+                            <tr><th style="width: 60px;">Nº</th><th style="width: 180px;">Tipo</th><th>Descrição / comentário</th>@if($planta->temEscala())<th class="text-end" style="width: 130px;">Comprimento</th>@endif</tr>
                         </thead>
                         <tbody>
                             @foreach($percursos->values() as $i => $percurso)
@@ -154,6 +165,9 @@
                                         {{ $t['nome'] }}
                                     </td>
                                     <td>{!! $percurso->descricao ? e($percurso->descricao) : '<span class="text-muted">—</span>' !!}</td>
+                                    @if($planta->temEscala())
+                                        <td class="text-end">≈ {{ number_format($planta->comprimentoMetros($percurso->pontos ?? []) ?? 0, 1, ',', '.') }} m</td>
+                                    @endif
                                 </tr>
                             @endforeach
                         </tbody>
@@ -218,7 +232,7 @@
                         @empty
                             <tr>
                                 <td colspan="5" class="text-center text-muted py-3">
-                                    Nenhum ponto visível nesta planta.
+                                    Nenhum ponto.
                                 </td>
                             </tr>
                         @endforelse
@@ -250,6 +264,11 @@
     let panzoom;
 
     function initPanzoom() {
+        // planta mais "baixa" que a janela (ex.: muito larga): a área de visualização encolhe até ela,
+        // para a planta inteira (ou a região da obra) aparecer sem zoom forçado
+        const alturaPlanta = panzoomTarget.getBoundingClientRect().height;
+        if (alturaPlanta > 0) viewport.style.height = Math.max(260, Math.min(window.innerHeight * 0.75, alturaPlanta + 2)) + 'px';
+
         panzoom = Panzoom(panzoomTarget, {
             maxScale: 6,
             minScale: 0.8,
@@ -279,6 +298,16 @@
         document.getElementById('btnZoomOut').addEventListener('click', panzoom.zoomOut);
         document.getElementById('btnZoomReset').addEventListener('click', panzoom.reset);
     }
+
+    @if($salasDoRelatorio !== null)
+        // relatório de obra: salas que não fazem parte da obra ficam apagadas (só orientação)
+        (function () {
+            const daObra = @json($salasDoRelatorio);
+            document.querySelectorAll('#panzoom-target .marker-sala').forEach(m => {
+                if (!daObra.includes(Number(m.dataset.id))) m.style.opacity = '.35';
+            });
+        })();
+    @endif
 
     if (svgImage.complete) {
         initPanzoom();

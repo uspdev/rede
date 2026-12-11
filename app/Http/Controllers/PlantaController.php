@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 use App\Models\Planta;
+use App\Models\RelatorioObra;
 use App\Models\Sala;
 use App\Http\Requests\PlantaRequest;
 use Illuminate\Support\Facades\Gate;
@@ -42,7 +43,6 @@ class PlantaController extends Controller
 
         $planta = new Planta();
         $planta->predio_id = $request->input('predio_id');
-        $planta->public = $request->boolean('public');
         $planta->path = $path;
         $planta->name = $request->input('name');
         $planta->original_name = $file->getClientOriginalName();
@@ -55,20 +55,9 @@ class PlantaController extends Controller
     {
         Gate::authorize('admin');
 
-        // Carrega e ordena os pontos marcados nesta planta
-        $pontos = PatchPanelSala::with(['patchPanel.rack.telecomRoom', 'sala'])
-            ->where('planta_id', $planta->id)
-            ->get()
-            ->sortBy([
-                fn ($a, $b) => (optional(optional($a->patchPanel)->rack)->nome ?? '') <=> (optional(optional($b->patchPanel)->rack)->nome ?? ''),
-                fn ($a, $b) => (optional($a->patchPanel)->nome ?? '') <=> (optional($b->patchPanel)->nome ?? ''),
-                fn ($a, $b) => ($a->porta ?? 0) <=> ($b->porta ?? 0),
-            ])
-            ->values(); // Reindexa a coleção
-
         return view('plantas.edit', [
             'planta' => $planta,
-            'pontos' => $pontos,
+            'relatorios' => $planta->relatoriosObra()->orderByDesc('ativo')->orderBy('titulo')->get(),
         ]);
     }
 
@@ -78,7 +67,6 @@ class PlantaController extends Controller
 
         $planta->name = $request->input('name');
         $planta->predio_id = $request->input('predio_id');
-        $planta->public = $request->boolean('public');
 
         if ($request->hasFile('planta')) {
             if ($planta->path && Storage::exists($planta->path)) {
@@ -92,36 +80,24 @@ class PlantaController extends Controller
 
         $planta->save();
 
-        // um a um, para só os pontos que mudaram ficarem no log
-        $pontosVisiveis = array_map('intval', $request->input('pontos_visiveis', []));
-        foreach (PatchPanelSala::where('planta_id', $planta->id)->get() as $ponto) {
-            $ponto->visible = in_array($ponto->id, $pontosVisiveis, true);
-            $ponto->save();
-        }
-
         return redirect()->route('plantas.index', ['predio' => $planta->predio_id])
-            ->with('success', 'Planta e permissões dos pontos atualizadas com sucesso!');
+            ->with('success', 'Planta atualizada com sucesso!');
     }
 
     public function show(Predio $predio, Planta $planta)
     {
-        if (!$planta->public) {
-            Gate::authorize('admin');
-        }
+        Gate::authorize('admin');
         return Storage::download($planta->path, $planta->original_name);
     }
 
     public function showPublic(Planta $planta)
     {
-        if (!$planta->public) {
-            Gate::authorize('admin');
-        }
+        Gate::authorize('admin');
 
         $planta->load('predio');
 
-        // Carrega os pontos visíveis ordenados por Sala e depois por Rack -> Patch Panel -> Porta
+        // Carrega os pontos ordenados por Sala e depois por Rack -> Patch Panel -> Porta
         $markers = PatchPanelSala::where('planta_id', $planta->id)
-            ->where('visible', true)
             ->with(['patchPanel.rack.telecomRoom', 'sala', 'tipoPorta'])
             ->get()
             ->sortBy([
@@ -233,11 +209,12 @@ class PlantaController extends Controller
 
         $ponto = PatchPanelSala::findOrFail($validated['patch_panel_sala_id']);
 
-        // Monta o array com as coordenadas enviadas
+        // Monta o array com as coordenadas enviadas (o x/y é sempre o centro do ícone)
         $dadosParaAtualizar = [
             'x'         => $validated['x'],
             'y'         => $validated['y'],
             'planta_id' => $validated['planta_id'],
+            'ancora_icone' => true,
         ];
 
         // Atualiza os outros campos SOMENTE se eles estiverem presentes no request
@@ -307,6 +284,56 @@ class PlantaController extends Controller
         ]);
     }
 
+    /**
+     * Fonte de todas as marcações da planta de uma vez: pontos ou salas/ambientes.
+     */
+    public function fonteMarcacoes(Planta $planta, Request $request)
+    {
+        Gate::authorize('admin');
+        $dados = $request->validate([
+            'tipo' => 'required|in:pontos,salas',
+            'fontsize' => 'required|integer|min:2|max:50',
+        ], ['fontsize.*' => 'A fonte deve ficar entre 2 e 50 px.']);
+
+        $query = $dados['tipo'] === 'pontos'
+            ? PatchPanelSala::where('planta_id', $planta->id)->whereNotNull('x')
+            : Sala::where('planta_id', $planta->id)->whereNotNull('x');
+        $total = $query->update(['fontsize' => $dados['fontsize']]);
+
+        return response()->json(['success' => true, 'total' => $total, 'fontsize' => (int) $dados['fontsize']]);
+    }
+
+    /**
+     * Converte marcações antigas (x/y = centro do conjunto ícone + nome) para x/y = centro do ícone.
+     * A tela de edição mede onde cada ícone aparece e manda aqui; depois disso nada mais as desloca.
+     */
+    public function ancorarMarcacoes(Planta $planta, Request $request)
+    {
+        Gate::authorize('admin');
+        $dados = $request->validate([
+            'pontos' => 'array',
+            'pontos.*.id' => 'required|integer',
+            'pontos.*.x' => 'required|numeric|between:0,100',
+            'pontos.*.y' => 'required|numeric|between:0,100',
+            'salas' => 'array',
+            'salas.*.id' => 'required|integer',
+            'salas.*.x' => 'required|numeric|between:0,100',
+            'salas.*.y' => 'required|numeric|between:0,100',
+        ]);
+
+        $total = 0;
+        foreach (['pontos' => 'patch_panel_sala', 'salas' => 'salas'] as $chave => $tabela) {
+            foreach ($dados[$chave] ?? [] as $m) {
+                // só as antigas desta planta; não passa pelo log (a marcação não muda de lugar na tela)
+                $total += \Illuminate\Support\Facades\DB::table($tabela)
+                    ->where('id', $m['id'])->where('planta_id', $planta->id)->where('ancora_icone', false)
+                    ->update(['x' => round($m['x'], 2), 'y' => round($m['y'], 2), 'ancora_icone' => true]);
+            }
+        }
+
+        return response()->json(['success' => true, 'total' => $total]);
+    }
+
     public function destroy(Predio $predio, Planta $planta)
     {
         Gate::authorize('admin');
@@ -351,11 +378,9 @@ class PlantaController extends Controller
      */
     public function imprimir(Planta $planta)
     {
-        if (!$planta->public) {
-            Gate::authorize('admin');
-        }
+        Gate::authorize('admin');
 
-        $item = $this->dadosImpressao($planta);
+        $item = self::dadosImpressao($planta);
 
         return view('plantas.imprimir', [
             'titulo' => $planta->name . ' — Impressão',
@@ -370,28 +395,30 @@ class PlantaController extends Controller
      */
     public function imprimirPredio(Predio $predio)
     {
+        Gate::authorize('admin');
         $plantas = $predio->plantas()->orderBy('name')->get();
-        if ($plantas->isEmpty() || $plantas->contains(fn ($p) => !$p->public)) {
-            Gate::authorize('admin');
-        }
 
         return view('plantas.imprimir', [
             'titulo' => 'Plantas — ' . $predio->nome,
             'voltarUrl' => route('plantas.index', ['predio' => $predio]),
             'predio' => $predio,
-            'itens' => $plantas->map(fn ($planta) => $this->dadosImpressao($planta))->all(),
+            'itens' => $plantas->map(fn ($planta) => self::dadosImpressao($planta))->all(),
         ]);
     }
 
-    /** Dados de uma planta para a impressão (pontos visíveis, salas, percursos, viewBox) */
-    private function dadosImpressao(Planta $planta): array
+    /**
+     * Dados de uma planta para a impressão (pontos, salas, percursos, viewBox).
+     * Com um relatório de obra: só o que foi escolhido nele, imagem pública e,
+     * se pedido, enquadrado na região da obra.
+     */
+    public static function dadosImpressao(Planta $planta, ?RelatorioObra $relatorio = null): array
     {
         $planta->load('predio');
 
         $markers = PatchPanelSala::where('planta_id', $planta->id)
-            ->where('visible', true)
             ->whereNotNull('x')
             ->whereNotNull('y')
+            ->when($relatorio, fn ($q) => $q->whereIn('id', $relatorio->pontos->pluck('id')))
             ->with(['patchPanel.rack.telecomRoom', 'sala', 'tipoPorta'])
             ->get()
             ->sortBy([
@@ -405,15 +432,28 @@ class PlantaController extends Controller
         $salas = Sala::where('planta_id', $planta->id)
             ->whereNotNull('x')
             ->whereNotNull('y')
+            ->when($relatorio && !$relatorio->mostrar_outras_salas, fn ($q) => $q->whereIn('id', $relatorio->salas->pluck('id')))
             ->get();
+
+        $percursos = $planta->percursos()
+            ->when($relatorio, fn ($q) => $q->whereIn('id', $relatorio->percursos->pluck('id')))
+            ->orderBy('id')->get();
+
+        if ($relatorio && $relatorio->enquadrar && ($regiao = $relatorio->regiao())) {
+            // só em memória: a impressão usa o recorte como janela da planta
+            $planta->recorte = $regiao;
+        }
 
         return [
             'planta' => $planta,
-            'percursos' => $planta->percursos()->orderBy('id')->get(),
+            'percursos' => $percursos,
             'markers' => $markers,
             'salas' => $salas,
             'viewBox' => $planta->viewBox(),
-            'publicUrl' => route('plantas.public', ['planta' => $planta]),
+            'publicUrl' => $relatorio ? route('obras.show', $relatorio) : route('plantas.public', ['planta' => $planta]),
+            'urlImagem' => $relatorio ? route('wifi.planta.imagem', ['planta' => $planta]) : null,
+            'tituloPlanta' => $relatorio ? $relatorio->titulo : $planta->name,
+            'salasDestaque' => $relatorio?->salas->pluck('id')->all(),
         ];
     }
 

@@ -49,4 +49,9 @@ class Predio extends Model implements \OwenIt\Auditing\Contracts\Auditable
     {
         return $this->hasMany(Planta::class);
     }
+
+    public function relatoriosObra()
+    {
+        return $this->hasManyThrough(RelatorioObra::class, Planta::class);
+    }
 }

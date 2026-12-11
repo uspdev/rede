@@ -23,6 +23,7 @@ use App\Http\Controllers\FileController;
 use App\Http\Controllers\RedeController;
 use App\Http\Controllers\DhcpController;
 use App\Http\Controllers\TipoEquipamentoController;
+use App\Http\Controllers\RelatorioObraController;
 
 Route::get('/',[IndexController::class,'index'])->name('home');
 
@@ -151,6 +152,18 @@ Route::put('/tipo-portas-switch/{tipoPortaSwitch}', [TipoPortaSwitchController::
 Route::delete('/tipo-portas-switch/{tipoPortaSwitch}', [TipoPortaSwitchController::class, 'destroy'])->name('tipo-portas-switch.destroy');
 
 // Plantas
+// Relatórios de obra (recorte da planta para uma reforma). Ativos: públicos, listados na home.
+Route::get('/relatorios-obra', [RelatorioObraController::class, 'index'])->name('relatorios-obra.index');
+Route::get('/predios/{predio}/relatorios-obra', [RelatorioObraController::class, 'index'])->name('predios.relatorios-obra');
+Route::get('/relatorios-obra/create', [RelatorioObraController::class, 'create'])->name('relatorios-obra.create');
+Route::post('/relatorios-obra', [RelatorioObraController::class, 'store'])->name('relatorios-obra.store');
+Route::get('/relatorios-obra/{relatorio}/edit', [RelatorioObraController::class, 'edit'])->name('relatorios-obra.edit');
+Route::put('/relatorios-obra/{relatorio}', [RelatorioObraController::class, 'update'])->name('relatorios-obra.update');
+Route::patch('/relatorios-obra/{relatorio}/ativo', [RelatorioObraController::class, 'ativo'])->name('relatorios-obra.ativo');
+Route::delete('/relatorios-obra/{relatorio}', [RelatorioObraController::class, 'destroy'])->name('relatorios-obra.destroy');
+Route::get('/obras/{relatorio}', [RelatorioObraController::class, 'show'])->name('obras.show');
+Route::get('/obras/{relatorio}/imprimir', [RelatorioObraController::class, 'imprimir'])->name('obras.imprimir');
+
 Route::get('/plantas/public/{planta}', [PlantaController::class, 'showPublic'])->name('plantas.public');
 Route::get('/plantas/pdf/{planta}', [PlantaController::class, 'pdfPublic'])->name('plantas.pdf');
 Route::get('/plantas/imprimir/{planta}', [PlantaController::class, 'imprimir'])->name('plantas.imprimir');
@@ -166,6 +179,8 @@ Route::delete('/percursos/{percurso}', [PlantaPercursoController::class, 'destro
 Route::delete('/plantas/{patch_panel_sala_id}/unmark', [PlantaController::class, 'unmark'])->name('plantas.unmark');
 Route::put('/plantas/{planta}/mark', [PlantaController::class, 'mark'])->name('plantas.mark.update');
 Route::put('/plantas/{planta}/config', [PlantaController::class, 'config'])->name('plantas.config');
+Route::put('/plantas/{planta}/fonte-marcacoes', [PlantaController::class, 'fonteMarcacoes'])->name('plantas.fonte-marcacoes');
+Route::put('/plantas/{planta}/ancorar-marcacoes', [PlantaController::class, 'ancorarMarcacoes'])->name('plantas.ancorar-marcacoes');
 Route::put('/plantas/{planta}', [PlantaController::class, 'update'])->name('plantas.update');
 Route::get('/plantas/{predio}/{planta}', [PlantaController::class, 'show'])->name('plantas.show');
 Route::get('/plantas/{predio}', [PlantaController::class, 'index'])->name('plantas.index');

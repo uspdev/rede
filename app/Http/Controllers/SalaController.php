@@ -116,13 +116,25 @@ class SalaController extends Controller
             'y'         => 'required|numeric',
             'fontsize'  => 'nullable|integer|min:2|max:50',
             'descricao' => 'nullable|string|max:255', // Adicionada validação da descrição
+            'label_position' => 'nullable|in:right,left,top,bottom,livre',
+            'label_dx'  => 'nullable|numeric|between:-60,60',
+            'label_dy'  => 'nullable|numeric|between:-60,60',
         ]);
 
+        // o x/y é sempre o centro do ícone
         $dadosAtualizacao = [
             'x'         => $validated['x'],
             'y'         => $validated['y'],
             'planta_id' => $validated['planta_id'],
+            'ancora_icone' => true,
         ];
+        if ($request->filled('label_position')) {
+            $dadosAtualizacao['label_position'] = $validated['label_position'];
+        }
+        if ($request->filled('label_dx') && $request->filled('label_dy')) {
+            $dadosAtualizacao['label_dx'] = $validated['label_dx'];
+            $dadosAtualizacao['label_dy'] = $validated['label_dy'];
+        }
 
         if ($request->has('descricao')) {
             $dadosAtualizacao['descricao'] = $validated['descricao'];
@@ -159,6 +171,7 @@ class SalaController extends Controller
             'x'         => 'required|numeric|between:0,100',
             'y'         => 'required|numeric|between:0,100',
             'fontsize'  => 'nullable|integer|min:2|max:50',
+            'label_position' => 'nullable|in:right,left,top,bottom,livre',
         ], [
             'nome.required' => 'Informe o nome/número da nova sala/ambiente.',
         ]);
@@ -171,6 +184,8 @@ class SalaController extends Controller
             'x'         => $validated['x'],
             'y'         => $validated['y'],
             'fontsize'  => $validated['fontsize'] ?? 12,
+            'label_position' => $validated['label_position'] ?? 'right',
+            'ancora_icone' => true,
             'user_id'   => auth()->id(),
         ]);
 
@@ -186,6 +201,7 @@ class SalaController extends Controller
             'x' => null,
             'y' => null,
             'planta_id' => null,
+            'ancora_icone' => false,
         ]);
 
         return back()->with('success', 'Sala/ambiente removida da planta com sucesso!');
