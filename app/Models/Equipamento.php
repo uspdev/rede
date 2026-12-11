@@ -77,6 +77,13 @@ class Equipamento extends Model implements \OwenIt\Auditing\Contracts\Auditable
         \App\Support\Auditoria::registrar($this, ['tipos' => $antes], ['tipos' => $resumo()]);
     }
 
+    /** Tipo de porta de patch panel mapeado nos tipos do equipamento (o primeiro, em ordem alfabética) */
+    public function tipoPortaMapeado(): ?int
+    {
+        return $this->tipos()->whereNotNull('tipos_equipamento.tipo_porta_id')
+            ->orderBy('tipos_equipamento.nome')->value('tipos_equipamento.tipo_porta_id');
+    }
+
     public function files()
     {
         return $this->hasMany(File::class);
@@ -167,6 +174,16 @@ class Equipamento extends Model implements \OwenIt\Auditing\Contracts\Auditable
             return ['switch' => $this->switchLigado, 'porta' => $this->porta_switch, 'via' => 'direto'];
         }
         return ['switch' => null, 'porta' => null, 'via' => null];
+    }
+
+    /** Prédio do equipamento: pelo rack do patch panel, do switch em que está ligado, do próprio rack ou do AP */
+    public function predioOndeFica(): ?Predio
+    {
+        return $this->patchPanel?->rack?->predio
+            ?? $this->switchLigado?->rack?->predio
+            ?? $this->networkSwitch?->rack?->predio
+            ?? $this->rack?->predio
+            ?? $this->ap?->predio;
     }
 
     public function ap()

@@ -19,6 +19,7 @@ class TipoEquipamentoRequest extends FormRequest
                 Rule::unique('tipos_equipamento')->ignore($this->route('tipoEquipamento'))],
             'descricao' => ['nullable', 'string'],
             'cor' => ['nullable', 'string', 'hex_color'],
+            'tipo_porta_id' => ['nullable', 'integer', 'exists:tipo_portas,id'],
         ];
     }
 

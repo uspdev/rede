@@ -72,15 +72,42 @@
         @if($equipamentos->isEmpty())
             <div class="alert alert-info">Nenhum equipamento encontrado.</div>
         @else
+            {{-- Tipos em lote: marque os equipamentos (ou "todos da busca") e escolha os tipos --}}
+            <form id="lote" method="POST" action="{{ route('equipamentos.tipos-em-lote') }}" class="border rounded p-2 mb-2 bg-light" style="font-size: 14px;">
+                @csrf
+                @foreach(request()->only(['search', 'rede_id', 'tipo_equipamento_id', 'desativados']) as $k => $v)
+                    <input type="hidden" name="filtro[{{ $k }}]" value="{{ $v }}">
+                @endforeach
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                    <strong><i class="fas fa-tags"></i> Tipo em lote:</strong>
+                    <span>definir o tipo</span>
+                    <select name="tipo" id="lote-tipo" class="form-control form-control-sm" style="width: auto; min-width: 220px;">
+                        <option value="">— sem tipo (tirar o tipo) —</option>
+                        @foreach($tiposEquipamento as $t)
+                            <option value="{{ $t->id }}">{{ $t->nome }}</option>
+                        @endforeach
+                    </select>
+                    <span>em</span>
+                    <label class="mb-0 d-inline-flex align-items-center gap-1"><input type="radio" name="todos" value="0" checked> <span id="lote-n">0</span> marcado(s)</label>
+                    <label class="mb-0 d-inline-flex align-items-center gap-1"><input type="radio" name="todos" value="1"> todos os {{ $fmt($equipamentos->total()) }} da busca</label>
+                    <button type="submit" class="btn btn-primary btn-sm" id="lote-ok">Aplicar</button>
+                </div>
+                <small class="text-muted">Cada equipamento tem um só tipo: o escolhido substitui o atual. A porta do patch panel de cada um recebe o tipo de porta mapeado no tipo (Tipos de equipamento).</small>
+            </form>
+
             <div class="table-responsive">
                 <table class="table table-hover table-sm align-middle">
                     <thead class="table-light">
                         <tr>
+                            <th style="width: 28px;"><input type="checkbox" id="lote-todos" title="Marcar todos desta página"></th>
                             <th>MAC address</th>
                             <th>Patrimônio</th>
-                            <th>Tipos</th>
+                            <th>Tipo</th>
                             <th>IP</th>
                             <th>Rede</th>
+                            <th>Prédio</th>
+                            <th class="text-nowrap">Patch panel · porta</th>
+                            <th class="text-nowrap">Switch · porta</th>
                             <th>Local / descrição</th>
                             <th style="width: 110px;">Ações</th>
                         </tr>
@@ -88,6 +115,7 @@
                     <tbody>
                         @foreach($equipamentos as $equipamento)
                             <tr>
+                                <td><input type="checkbox" class="lote-ck" name="ids[]" value="{{ $equipamento->id }}" form="lote"></td>
                                 <td><a href="{{ route('equipamentos.show', $equipamento) }}"><code>{{ $equipamento->macaddress }}</code></a></td>
                                 <td>{{ $equipamento->patrimonio }}</td>
                                 <td>
@@ -106,8 +134,37 @@
                                         <br><small class="text-muted">{{ $equipamento->rede->iprede }}/{{ $equipamento->rede->cidr }}</small>
                                     @endif
                                 </td>
+                                @php($sw = $equipamento->portaSwitch())
+                                <td>{{ $equipamento->predioOndeFica()?->nome ?? '—' }}</td>
+                                <td class="text-nowrap">
+                                    @if($equipamento->patchPanel)
+                                        @can('admin')
+                                            <a href="{{ route('patch-panels.show', ['patchPanel' => $equipamento->patchPanel]) }}"><strong>{{ $equipamento->patchPanel->rotuloPorta($equipamento->porta_patch_panel) }}</strong></a>
+                                        @else
+                                            <strong>{{ $equipamento->patchPanel->rotuloPorta($equipamento->porta_patch_panel) }}</strong>
+                                        @endcan
+                                        <br><small class="text-muted">rack {{ $equipamento->patchPanel->rack?->nome }}</small>
+                                    @else
+                                        <span class="text-muted">—</span>
+                                    @endif
+                                </td>
+                                <td class="text-nowrap">
+                                    @if($sw['switch'])
+                                        @can('admin')
+                                            <a href="{{ route('switches.show', ['switch' => $sw['switch']]) }}">{{ $sw['switch']->hostname }}</a>
+                                        @else
+                                            {{ $sw['switch']->hostname }}
+                                        @endcan
+                                        · <strong>{{ $sw['porta'] }}</strong>
+                                        @if($sw['via'] === 'direto')<br><small class="text-muted">direto no switch</small>@endif
+                                    @elseif($equipamento->patchPanel)
+                                        <small class="text-muted">porta sem patch cord</small>
+                                    @else
+                                        <span class="text-muted">—</span>
+                                    @endif
+                                </td>
                                 <td class="small">
-                                    @if($equipamento->local)<strong>{{ $equipamento->local }}</strong><br>@endif
+                                    @if($equipamento->local){{ $equipamento->local }}<br>@endif
                                     {{ \Illuminate\Support\Str::limit($equipamento->descricao, 120) }}
                                 </td>
                                 <td>
@@ -125,6 +182,26 @@
                 </table>
             </div>
             {{ $equipamentos->links() }}
+            <script>
+                (function () {
+                    const cks = [...document.querySelectorAll('.lote-ck')];
+                    const contar = () => {
+                        const n = cks.filter(c => c.checked).length;
+                        document.getElementById('lote-n').textContent = n;
+                        if (n) document.querySelector('#lote input[name=todos][value="0"]').checked = true;
+                    };
+                    cks.forEach(c => c.addEventListener('change', contar));
+                    document.getElementById('lote-todos').addEventListener('change', function () { cks.forEach(c => c.checked = this.checked); contar(); });
+                    document.getElementById('lote').addEventListener('submit', function (e) {
+                        const todos = this.querySelector('input[name=todos]:checked').value === '1';
+                        const n = todos ? {{ $equipamentos->total() }} : cks.filter(c => c.checked).length;
+                        if (!n) { e.preventDefault(); alert('Marque pelo menos um equipamento (ou escolha "todos da busca").'); return; }
+                        const sel = document.getElementById('lote-tipo');
+                        const texto = sel.value ? `Definir o tipo "${sel.options[sel.selectedIndex].text}"` : 'Tirar o tipo';
+                        if (!confirm(`${texto} em ${n} equipamento(s)?`)) e.preventDefault();
+                    });
+                })();
+            </script>
         @endif
     </div>
 </div>

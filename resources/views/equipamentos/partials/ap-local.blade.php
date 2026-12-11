@@ -3,6 +3,7 @@
     $ap = $equipamento->exists ? $equipamento->ap : null;
     $predioAtual = (string) old('ap.predio_id', $ap?->predio_id);
     $plantaAtual = (string) old('ap.planta_id', $ap?->planta_id);
+    $montagemAtual = old('ap.montagem', $ap?->montagem ?: 'teto');
 @endphp
 @if($ligacao)
     <input type="hidden" name="ap_form" value="1">
@@ -36,7 +37,17 @@
             @endif
         </small>
     </div>
-    <small class="text-muted d-block mt-1">Canais, potência e montagem ficam no AP (aba Wi-Fi do prédio / mapa de cobertura).</small>
+    <div class="mt-3" id="ap-grupo-montagem">
+        <label class="d-block mb-1"><i class="fas fa-broadcast-tower text-muted"></i> Antena instalada no</label>
+        @foreach(\App\Models\Ap::MONTAGENS as $valor => $nome)
+            <div class="custom-control custom-radio custom-control-inline">
+                <input type="radio" class="custom-control-input" id="ap_montagem_{{ $valor }}" name="ap[montagem]" value="{{ $valor }}" @checked($montagemAtual === $valor)>
+                <label class="custom-control-label" for="ap_montagem_{{ $valor }}">{{ $nome }}</label>
+            </div>
+        @endforeach
+        @error('ap.montagem')<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
+    </div>
+    <small class="text-muted d-block mt-1">Canais, potência, altura e direção ficam no AP (aba Wi-Fi do prédio / mapa de cobertura).</small>
 
     @push('ligacao-js')
     <script>
@@ -44,10 +55,14 @@
         // a planta só aparece (e só vai no formulário) com o prédio escolhido; na lista, só as plantas do prédio
         const predio = document.getElementById('ap_predio_id'), planta = document.getElementById('ap_planta_id');
         const grupo = document.getElementById('ap-grupo-planta');
+        const montagem = document.getElementById('ap-grupo-montagem');
         function atualizar() {
             const com = !!predio.value && !predio.disabled;
             grupo.style.display = com ? '' : 'none';
             planta.disabled = !com;
+            // a montagem é do AP no prédio: só com prédio
+            montagem.style.display = com ? '' : 'none';
+            montagem.querySelectorAll('input').forEach(i => i.disabled = !com);
             for (const o of planta.options) {
                 if (!o.value) continue;
                 const serve = o.dataset.predio === predio.value;
@@ -63,7 +78,8 @@
     @endpush
 @else
     @if($ap)
-        <div class="mt-2 small"><i class="fas fa-building text-muted"></i> {{ $ap->predio?->nome }}@if($ap->planta) · planta <strong>{{ $ap->planta->name }}</strong>@endif</div>
+        <div class="mt-2 small"><i class="fas fa-building text-muted"></i> {{ $ap->predio?->nome }}@if($ap->planta) · planta <strong>{{ $ap->planta->name }}</strong>@endif
+            · antena no {{ mb_strtolower(\App\Models\Ap::MONTAGENS[$ap->montagem] ?? $ap->montagem) }}</div>
     @else
         <div class="mt-2 small text-muted">Ainda não está em nenhum prédio.</div>
     @endif

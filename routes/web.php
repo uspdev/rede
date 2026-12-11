@@ -219,6 +219,7 @@ Route::get('/equipamentos/create', [EquipamentoController::class, 'create'])->na
 Route::get('/equipamentos/proximo-ip', [EquipamentoController::class, 'proximoIp'])->name('equipamentos.proximo-ip');
 Route::get('/equipamentos/verificar-ip', [EquipamentoController::class, 'verificarIp'])->name('equipamentos.verificar-ip');
 Route::post('/equipamentos', [EquipamentoController::class, 'store'])->name('equipamentos.store');
+Route::post('/equipamentos/tipos-em-lote', [EquipamentoController::class, 'tiposEmLote'])->name('equipamentos.tipos-em-lote');
 Route::get('/equipamentos/{equipamento}', [EquipamentoController::class, 'show'])->name('equipamentos.show');
 Route::get('/equipamentos/{equipamento}/edit', [EquipamentoController::class, 'edit'])->name('equipamentos.edit');
 Route::put('/equipamentos/{equipamento}', [EquipamentoController::class, 'update'])->name('equipamentos.update');

@@ -51,7 +51,8 @@ class EquipamentoRequest extends FormRequest
             'ap' => ['nullable', 'array'],
             'ap.predio_id' => ['nullable', 'integer', 'exists:predios,id'],
             'ap.planta_id' => ['nullable', 'integer', 'exists:plantas,id'],
-            'tipos' => ['nullable', 'array'],
+            'ap.montagem' => ['nullable', 'in:' . implode(',', array_keys(\App\Models\Ap::MONTAGENS))],
+            'tipos' => ['nullable', 'array', 'max:1'],   // um tipo só por equipamento (o campo continua lista)
             'tipos.*' => ['integer', 'distinct', Rule::exists('tipos_equipamento', 'id')],
             'rede_id' => ['nullable', 'required_if_accepted:ativo', Rule::exists('redes', 'id'),
                 // administrador de rede só coloca equipamento nas redes dele
@@ -71,12 +72,14 @@ class EquipamentoRequest extends FormRequest
             'patrimonio.regex' => 'Patrimônio inválido. Exemplo: 008.048742',
             'ap.predio_id.exists' => 'Prédio inválido',
             'ap.planta_id.exists' => 'Planta inválida',
+            'ap.montagem.in' => 'Escolha se a antena fica no teto ou na parede.',
             'rack_id.exists' => 'Rack inválido',
             'macaddress.regex' => 'MAC address inválido. Use o formato 00:45:8A:AA:90:88 (com dois-pontos).',
             'macaddress.unique' => 'Este MAC address já está cadastrado.',
             'rede_id.required_if_accepted' => Gate::allows('admin') ? 'Escolha uma rede (ou desmarque "Ativo").' : 'Escolha uma rede.',
             'rede_id.exists' => 'Rede inválida.',
             'tipos.*.exists' => 'Um dos tipos de equipamento escolhidos não existe.',
+            'tipos.max' => 'O equipamento só pode ter um tipo.',
             'rede_id.in' => 'Você só pode cadastrar equipamentos nas redes que administra.',
         ];
     }

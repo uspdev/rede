@@ -63,11 +63,62 @@ class EquipamentoController extends Controller
         ];
 
         return view('equipamentos.index', [
-            'equipamentos' => $this->busca($request)->orderByDesc('id')->paginate(20)->withQueryString(),
+            'equipamentos' => $this->busca($request)->with('patchPanel.rack.telecomRoom', 'patchPanel.rack.predio', 'switchLigado.rack.predio', 'networkSwitch.rack.predio', 'rack.predio', 'ap.predio')
+                ->orderByDesc('id')->paginate(20)->withQueryString(),
             'redes' => $redes,
             'tiposEquipamento' => TipoEquipamento::orderBy('nome')->get(),
             'totais' => $totais,
         ]);
+    }
+
+    /**
+     * Tipo de vários equipamentos de uma vez (lista de equipamentos): os marcados na página
+     * ou todos da busca. Define o tipo (cada equipamento tem um só) ou tira o tipo; a porta do
+     * patch panel de cada um recebe o tipo de porta mapeado no tipo do equipamento.
+     */
+    public function tiposEmLote(Request $request)
+    {
+        Gate::authorize('viewAny', Equipamento::class);
+        $dados = $request->validate([
+            'tipo' => 'nullable|integer|exists:tipos_equipamento,id',
+            'ids' => 'nullable|array',
+            'ids.*' => 'integer',
+            'todos' => 'nullable|boolean',
+            'filtro' => 'nullable|array',
+        ]);
+        $novos = !empty($dados['tipo']) ? [(int) $dados['tipo']] : [];   // vazio = tirar o tipo
+
+        $query = $request->boolean('todos')
+            ? $this->busca(new Request($dados['filtro'] ?? []))
+            : Equipamento::with('tipos')->whereIn('id', $dados['ids'] ?? []);
+        $equipamentos = $query->get();
+        if ($equipamentos->isEmpty()) {
+            return back()->with('alert-danger', 'Marque pelo menos um equipamento.');
+        }
+
+        $alterados = $portas = $semPermissao = 0;
+        DB::transaction(function () use ($equipamentos, $novos, &$alterados, &$portas, &$semPermissao) {
+            foreach ($equipamentos as $e) {
+                if (!Gate::allows('update', $e)) {
+                    $semPermissao++;
+                    continue;
+                }
+                $atuais = $e->tipos->pluck('id')->map(fn ($i) => (int) $i)->sort()->values()->all();
+                if ($atuais === $novos) {
+                    continue;
+                }
+                $e->sincronizarTipos($novos);
+                $alterados++;
+                if (\App\Support\Ligacao::aplicarTipoPorta($e) === 'aplicado') {
+                    $portas++;
+                }
+            }
+        });
+
+        $msg = "Tipo alterado em {$alterados} de {$equipamentos->count()} equipamento(s).";
+        if ($portas) $msg .= " {$portas} porta(s) de patch panel receberam o tipo de porta correspondente.";
+        if ($semPermissao) $msg .= " {$semPermissao} sem permissão foram ignorados.";
+        return back()->with('alert-success', $msg);
     }
 
     /** Exporta a busca atual em CSV (abre no Excel/LibreOffice) */
@@ -116,13 +167,16 @@ class EquipamentoController extends Controller
         if ($aviso && !Gate::allows('desativar', $equipamento)) {
             return back()->withErrors(['ip' => $aviso])->withInput();
         }
-        DB::transaction(function () use ($equipamento, $dados, $request) {
+        $tipoPorta = null;
+        DB::transaction(function () use ($equipamento, $dados, $request, &$tipoPorta) {
             $this->ajustarModeloSwitch($equipamento);
             $equipamento->save();
-            $equipamento->sincronizarTipos($dados['tipos'] ?? []);
+            $equipamento->sincronizarTipos(array_filter($dados['tipos'] ?? []));
             $this->aplicarLigacao($request, $equipamento, $dados);
+            $tipoPorta = \App\Support\Ligacao::aplicarTipoPorta($equipamento);
             $this->aplicarAp($request, $equipamento, $dados);
         });
+        $this->avisarTipoPorta($tipoPorta ?? null, $equipamento);
 
         $this->flashAlocacao($aviso, $equipamento->ativo ? 'Equipamento cadastrado com sucesso!' : 'Equipamento cadastrado como desativado.');
         return $this->voltar($equipamento);
@@ -161,13 +215,16 @@ class EquipamentoController extends Controller
             // sem IP o equipamento ficaria desativado e fora da rede: para o administrador de rede, nada é salvo
             return back()->withErrors(['ip' => $aviso])->withInput();
         }
-        DB::transaction(function () use ($equipamento, $dados, $request) {
+        $tipoPorta = null;
+        DB::transaction(function () use ($equipamento, $dados, $request, &$tipoPorta) {
             $this->ajustarModeloSwitch($equipamento);
             $equipamento->save();
-            $equipamento->sincronizarTipos($dados['tipos'] ?? []);
+            $equipamento->sincronizarTipos(array_filter($dados['tipos'] ?? []));
             $this->aplicarLigacao($request, $equipamento, $dados);
+            $tipoPorta = \App\Support\Ligacao::aplicarTipoPorta($equipamento);
             $this->aplicarAp($request, $equipamento, $dados);
         });
+        $this->avisarTipoPorta($tipoPorta ?? null, $equipamento);
 
         $this->flashAlocacao($aviso, $equipamento->ativo ? 'Equipamento atualizado com sucesso!' : 'Equipamento salvo como desativado (sem IP e sem rede).');
         return $this->voltar($equipamento);
@@ -397,6 +454,9 @@ class EquipamentoController extends Controller
             'predio_id' => $predioId,
             'user_id' => auth()->id(),
         ];
+        if (!empty($campos['montagem'])) {
+            $valores['montagem'] = $campos['montagem'];   // teto ou parede
+        }
 
         // planta: o AP aparece no mapa de cobertura dela. Planta nova (ou AP sem posição): no centro,
         // para arrastar até o lugar certo. Sem planta: fora do mapa.
@@ -412,6 +472,20 @@ class EquipamentoController extends Controller
         } else {
             Ap::create($valores + ['equipamento_id' => $equipamento->id, 'montagem' => 'teto', 'altura' => 2.8, 'azimute' => 0, 'ajuste_potencia' => 0]);
         }
+    }
+
+    /** Mensagem sobre o tipo da porta do patch panel (mapeado no tipo do equipamento) */
+    private function avisarTipoPorta(?string $resultado, Equipamento $equipamento): void
+    {
+        if (!in_array($resultado, ['aplicado', 'sem_vinculo'], true)) {
+            return;
+        }
+        $equipamento->loadMissing('patchPanel.rack.telecomRoom');
+        $porta = $equipamento->patchPanel?->rotuloPorta($equipamento->porta_patch_panel) ?? '';
+        $tipo = \App\Models\TipoPorta::find($equipamento->tipoPortaMapeado())?->nome;
+        session()->flash('alert-info', $resultado === 'aplicado'
+            ? "A porta {$porta} do patch panel agora é do tipo \"{$tipo}\" (tipo do equipamento)."
+            : "A porta {$porta} ainda não tem sala vinculada: ela receberá o tipo \"{$tipo}\" quando for vinculada.");
     }
 
     /** Volta para o equipamento ou, se o usuário perdeu o acesso (desativado = sem rede), para a lista */

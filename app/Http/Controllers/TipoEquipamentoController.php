@@ -12,14 +12,14 @@ class TipoEquipamentoController extends Controller
     {
         Gate::authorize('admin');
         return view('tipos-equipamento.index', [
-            'tipos' => TipoEquipamento::withCount('equipamentos')->orderBy('nome')->get(),
+            'tipos' => TipoEquipamento::with('tipoPorta')->withCount('equipamentos')->orderBy('nome')->get(),
         ]);
     }
 
     public function create()
     {
         Gate::authorize('admin');
-        return view('tipos-equipamento.form', ['tipo' => new TipoEquipamento()]);
+        return view('tipos-equipamento.form', ['tipo' => new TipoEquipamento(), 'tiposPorta' => \App\Models\TipoPorta::orderBy('nome')->get()]);
     }
 
     public function store(TipoEquipamentoRequest $request)
@@ -33,7 +33,7 @@ class TipoEquipamentoController extends Controller
     public function edit(TipoEquipamento $tipoEquipamento)
     {
         Gate::authorize('admin');
-        return view('tipos-equipamento.form', ['tipo' => $tipoEquipamento]);
+        return view('tipos-equipamento.form', ['tipo' => $tipoEquipamento, 'tiposPorta' => \App\Models\TipoPorta::orderBy('nome')->get()]);
     }
 
     public function update(TipoEquipamentoRequest $request, TipoEquipamento $tipoEquipamento)

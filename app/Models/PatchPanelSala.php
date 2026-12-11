@@ -35,6 +35,20 @@ class PatchPanelSala extends Pivot implements \OwenIt\Auditing\Contracts\Auditab
         'ancora_icone' => 'boolean',
     ];
 
+    protected static function booted(): void
+    {
+        // porta vinculada sem tipo: se já há um equipamento ligado nela, usa o tipo mapeado no tipo do equipamento
+        static::creating(function (PatchPanelSala $v) {
+            if ($v->tipo_porta_id || !$v->patch_panel_id || !$v->porta) {
+                return;
+            }
+            $e = Equipamento::where('patch_panel_id', $v->patch_panel_id)->where('porta_patch_panel', $v->porta)->first();
+            if ($e && ($tipo = $e->tipoPortaMapeado())) {
+                $v->tipo_porta_id = $tipo;
+            }
+        });
+    }
+
     public function tipoPorta()
     {
         return $this->belongsTo(TipoPorta::class, 'tipo_porta_id');

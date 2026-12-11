@@ -73,8 +73,9 @@
                             </div>
                         </div>
                         <div class="col-12">
-                            <label for="tipos">Tipos</label>
-                            <select class="form-control @error('tipos') is-invalid @enderror @error('tipos.*') is-invalid @enderror" id="tipos" name="tipos[]" multiple autocomplete="off">
+                            <label for="tipos">Tipo</label>
+                            <select class="form-control @error('tipos') is-invalid @enderror @error('tipos.*') is-invalid @enderror" id="tipos" name="tipos[]" autocomplete="off">
+                                <option value="">— sem tipo —</option>
                                 @foreach($tiposEquipamento as $tipo)
                                     <option value="{{ $tipo->id }}" @selected($tiposAtuais->contains($tipo->id))>{{ $tipo->nome }}</option>
                                 @endforeach
@@ -82,7 +83,7 @@
                             @error('tipos')<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
                             @error('tipos.*')<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
                             <small class="text-muted">
-                                Pode escolher mais de um (ex.: Impressora e Scanner).
+                                Um tipo por equipamento (ex.: Impressora, Desktop).
                                 @if($tiposEquipamento->isEmpty())
                                     Nenhum tipo cadastrado ainda.
                                 @endif
@@ -389,7 +390,7 @@
         jQuery(function () {
             jQuery(rede).select2({ language: 'pt-BR', width: '100%', placeholder: 'Escolha uma rede' })
                 .on('change', () => consultarRede(true));
-            jQuery('#tipos').select2({ language: 'pt-BR', width: '100%', placeholder: 'Nenhum tipo', closeOnSelect: false });
+            jQuery('#tipos').select2({ language: 'pt-BR', width: '100%', placeholder: '— sem tipo —', allowClear: true });
         });
     } else {
         rede.addEventListener('change', () => consultarRede(true));

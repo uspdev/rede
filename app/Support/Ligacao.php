@@ -85,6 +85,31 @@ class Ligacao
         }
     }
 
+    /**
+     * Porta do patch panel com o tipo mapeado no tipo do equipamento (Tipos de equipamento →
+     * "Tipo de porta no patch panel"). Devolve: 'aplicado', 'igual', 'sem_vinculo' ou null (nada a fazer).
+     */
+    public static function aplicarTipoPorta(Equipamento $e): ?string
+    {
+        if (!$e->patch_panel_id || !$e->porta_patch_panel || !($tipo = $e->tipoPortaMapeado())) {
+            return null;
+        }
+        $vinculos = \App\Models\PatchPanelSala::where('patch_panel_id', $e->patch_panel_id)
+            ->where('porta', $e->porta_patch_panel)->get();
+        if ($vinculos->isEmpty()) {
+            return 'sem_vinculo';   // o tipo entra quando a porta for vinculada a uma sala
+        }
+        $mudou = false;
+        foreach ($vinculos as $v) {   // um a um, para ficar no log
+            if ((int) $v->tipo_porta_id !== (int) $tipo) {
+                $v->tipo_porta_id = $tipo;
+                $v->save();
+                $mudou = true;
+            }
+        }
+        return $mudou ? 'aplicado' : 'igual';
+    }
+
     /** A porta do switch não pode ter patch cord (além do que está sendo movido) nem equipamento ligado direto */
     private static function portaSwitchLivre(NetworkSwitch $sw, int $porta, Equipamento $e, ?Conexao $ignorar, callable $erro): void
     {

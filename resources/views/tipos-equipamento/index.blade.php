@@ -10,7 +10,7 @@
     </div>
     <div class="card-body">
         <p class="text-muted small mb-3">
-            Classificação dos equipamentos (ex.: Impressora, Câmera, Desktop). Um equipamento pode ter vários tipos.
+            Classificação dos equipamentos (ex.: Impressora, Câmera, Desktop). Cada equipamento tem um tipo só.
         </p>
         @if($tipos->isEmpty())
             <div class="alert alert-info">Nenhum tipo de equipamento cadastrado.</div>
@@ -21,6 +21,7 @@
                         <tr>
                             <th>Nome</th>
                             <th>Descrição</th>
+                            <th>Mapear tipo de porta no patch panel</th>
                             <th>Equipamentos</th>
                             <th width="150px">Ações</th>
                         </tr>
@@ -30,6 +31,14 @@
                         <tr>
                             <td>@include('tipos-equipamento.badge', ['tipo' => $tipo])</td>
                             <td class="small">{{ $tipo->descricao ?: '—' }}</td>
+                            <td class="small">
+                                @if($tipo->tipoPorta)
+                                    <span style="display:inline-block;width:0;height:0;border-left:5px solid transparent;border-right:5px solid transparent;border-bottom:9px solid {{ $tipo->tipoPorta->cor ?: '#ef4444' }};"></span>
+                                    {{ $tipo->tipoPorta->nome }}
+                                @else
+                                    <span class="text-muted">—</span>
+                                @endif
+                            </td>
                             <td>
                                 @if($tipo->equipamentos_count)
                                     <a href="{{ route('equipamentos.index', ['tipo_equipamento_id' => $tipo->id]) }}">{{ $tipo->equipamentos_count }}</a>

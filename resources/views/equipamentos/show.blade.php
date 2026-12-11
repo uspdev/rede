@@ -29,7 +29,7 @@
         <dl class="row mb-0">
             <dt class="col-sm-2">Situação</dt>
             <dd class="col-sm-10">{!! $equipamento->ativo ? '<span class="badge bg-success">ativo</span>' : '<span class="badge bg-secondary">desativado</span> <small class="text-muted">sem IP, sem rede e fora do DHCP</small>' !!}</dd>
-            <dt class="col-sm-2">Tipos</dt>
+            <dt class="col-sm-2">Tipo</dt>
             <dd class="col-sm-10">
                 @forelse($equipamento->tipos as $tipo)
                     @include('tipos-equipamento.badge', ['tipo' => $tipo])
@@ -59,6 +59,7 @@
                     {{ trim($equipamento->tipoAp->fabricante . ' ' . $equipamento->tipoAp->nome) }}
                     @if($equipamento->ap)
                         · {{ $equipamento->ap->predio?->nome }}@if($equipamento->ap->planta) · planta {{ $equipamento->ap->planta->name }}@else <small class="text-muted">(ainda não posicionado na planta)</small>@endif
+                        · antena no {{ mb_strtolower(\App\Models\Ap::MONTAGENS[$equipamento->ap->montagem] ?? $equipamento->ap->montagem) }}
                         @can('admin') · <a href="{{ route('predios.wifi', ['predio' => $equipamento->ap->predio_id]) }}">mapa de cobertura</a>@endcan
                     @else
                         <small class="text-muted">· ainda sem prédio</small>
