@@ -68,7 +68,7 @@ class Auditoria
         'equipamento_id' => Models\Equipamento::class,
     ];
 
-    private const BOOLEANOS = ['ativo', 'visible', 'public', 'active_dhcp', 'onlyadmin', 'poe'];
+    private const BOOLEANOS = ['ativo', 'visible', 'public', 'active_dhcp', 'mac_authentication', 'onlyadmin', 'poe'];
 
     /** Campos numéricos com casas decimais (os outros números, como patrimônio, ficam como estão) */
     private const DECIMAIS = ['x', 'y', 'altura', 'ajuste_potencia', 'label_dx', 'label_dy', 'fontsize', 'tamanho',
@@ -82,7 +82,7 @@ class Auditoria
         'iprede' => 'Endereço da rede', 'cidr' => 'CIDR', 'gateway' => 'Gateway', 'vlan' => 'VLAN',
         'dns' => 'DNS', 'ntp' => 'NTP', 'netbios' => 'NetBIOS', 'ad_domain' => 'Domínio AD',
         'shared_network' => 'Shared network', 'dhcpd_subnet_options' => 'Opções da subnet (dhcpd)', 'kea_subnet_options' => 'Opções da subnet (Kea)',
-        'active_dhcp' => 'DHCP ativo', 'onlyadmin' => 'Só administradores',
+        'active_dhcp' => 'DHCP ativo', 'mac_authentication' => 'MAC authentication', 'onlyadmin' => 'Só administradores',
         'hostname' => 'Hostname', 'ordem' => 'Posição no rack', 'fabricante' => 'Fabricante',
         'qtde_portas' => 'Quantidade de portas', 'poe' => 'PoE', 'numeracao_portas' => 'Numeração das portas',
         'porta' => 'Porta', 'porta_switch' => 'Porta do switch', 'porta_patch_panel' => 'Porta do patch panel',

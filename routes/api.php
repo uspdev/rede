@@ -11,3 +11,5 @@ use Illuminate\Support\Facades\Route;
  */
 Route::post('/dhcpd.conf', [DhcpController::class, 'apiDhcpd']);
 Route::post('/kea', [DhcpController::class, 'apiKea']);
+// MACs das redes com "MAC authentication" (JSON; formato=txt: um MAC por linha)
+Route::post('/mac-authentication', [DhcpController::class, 'apiMacAuthentication']);

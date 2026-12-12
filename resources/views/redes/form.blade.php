@@ -84,6 +84,8 @@
                 </div>
                 <div class="mt-3">
                     <label class="d-block mb-0"><input type="checkbox" class="form-check-input solto" name="active_dhcp" value="1" @checked(old('active_dhcp', $rede->active_dhcp))> Incluir esta rede na configuração do DHCP</label>
+                    <label class="d-block mb-0 mt-1"><input type="checkbox" class="form-check-input solto" name="mac_authentication" value="1" @checked(old('mac_authentication', $rede->mac_authentication))> Expor os MAC addresses desta rede no MAC authentication</label>
+                    <small class="text-muted">Os MACs dos equipamentos ativos da rede (e das interfaces adicionais) entram na lista de MACs autorizados.</small>
                 </div>
             </fieldset>
 

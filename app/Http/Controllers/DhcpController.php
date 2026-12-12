@@ -52,7 +52,30 @@ class DhcpController extends Controller
         return response()->json(DhcpConfig::kea(), 200, [], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
     }
 
+    /** Lista de MACs autorizados (redes com mac_authentication): JSON, ou um MAC por linha com ?formato=txt */
+    public function macAuthentication(Request $request)
+    {
+        Gate::authorize('admin');
+        return $this->respostaMacAuthentication($request);
+    }
+
     // --- API (servidores DHCP) ---------------------------------------------------------
+
+    public function apiMacAuthentication(Request $request)
+    {
+        if (!$this->chaveValida($request)) {
+            return response()->json(['error' => 'Unauthorized action.'], 403);
+        }
+        return $this->respostaMacAuthentication($request);
+    }
+
+    private function respostaMacAuthentication(Request $request)
+    {
+        if ($request->input('formato') === 'txt') {
+            return response(\App\Support\MacAuthentication::texto())->header('Content-Type', 'text/plain; charset=UTF-8');
+        }
+        return response()->json(\App\Support\MacAuthentication::lista(), 200, [], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+    }
 
     public function apiDhcpd(Request $request)
     {

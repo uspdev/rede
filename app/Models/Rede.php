@@ -15,7 +15,7 @@ class Rede extends Model implements \OwenIt\Auditing\Contracts\Auditable
     protected $fillable = [
         'nome', 'iprede', 'cidr', 'gateway', 'vlan',
         'dns', 'ntp', 'netbios', 'ad_domain',
-        'dhcpd_subnet_options', 'kea_subnet_options', 'active_dhcp',
+        'dhcpd_subnet_options', 'kea_subnet_options', 'active_dhcp', 'mac_authentication',
         'user_id',
     ];
 
@@ -23,6 +23,7 @@ class Rede extends Model implements \OwenIt\Auditing\Contracts\Auditable
         'cidr' => 'integer',
         'vlan' => 'integer',
         'active_dhcp' => 'boolean',
+        'mac_authentication' => 'boolean',
     ];
 
     public function equipamentos()

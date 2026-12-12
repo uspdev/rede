@@ -253,3 +253,4 @@ Route::get('/config', [DhcpController::class, 'index'])->name('config.index');
 Route::post('/config', [DhcpController::class, 'salvar'])->name('config.salvar');
 Route::get('/config/dhcpd.conf', [DhcpController::class, 'dhcpdConf'])->name('config.dhcpd');
 Route::get('/config/kea.json', [DhcpController::class, 'keaJson'])->name('config.kea');
+Route::get('/config/mac-authentication', [DhcpController::class, 'macAuthentication'])->name('config.mac-authentication');

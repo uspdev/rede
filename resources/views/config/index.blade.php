@@ -12,10 +12,12 @@
         <div class="d-flex gap-2 mb-2">
             <a href="{{ route('config.dhcpd') }}" target="_blank" class="btn btn-success"><i class="fas fa-file-alt"></i> dhcpd.conf (ISC)</a>
             <a href="{{ route('config.kea') }}" target="_blank" class="btn btn-info"><i class="fas fa-file-code"></i> Kea (JSON)</a>
+            <a href="{{ route('config.mac-authentication') }}" target="_blank" class="btn btn-secondary" title="MACs das redes marcadas com MAC authentication"><i class="fas fa-user-shield"></i> MAC authentication</a>
         </div>
         <p class="small mb-4">
             Servidores DHCP baixam a configuração pela API:
             <code>curl -s -X POST -d consumer_deploy_key=CHAVE {{ url('/api/dhcpd.conf') }}</code> (ou <code>/api/kea</code>).
+            Lista de MAC authentication: <code>/api/mac-authentication</code> (JSON; com <code>-d formato=txt</code>, um MAC por linha).
             @unless($apiHabilitada)
                 <span class="text-danger">A API está desligada: defina <code>CONSUMER_DEPLOY_KEY</code> no .env.</span>
             @endunless

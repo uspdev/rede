@@ -19,6 +19,7 @@ class RedeRequest extends FormRequest
         // checkbox desmarcado não é enviado
         $this->merge([
             'active_dhcp' => $this->boolean('active_dhcp'),
+            'mac_authentication' => $this->boolean('mac_authentication'),
         ]);
     }
 
@@ -60,6 +61,7 @@ class RedeRequest extends FormRequest
             'dhcpd_subnet_options' => ['nullable', 'string'],
             'kea_subnet_options' => ['nullable', 'string', \App\Support\DhcpConfig::regraJsonObjeto('Opções extras da subnet (Kea)')],
             'active_dhcp' => ['boolean'],
+            'mac_authentication' => ['boolean'],
             'predios' => ['nullable', 'array'],
             'predios.*' => ['integer', 'distinct', 'exists:predios,id'],
         ];
