@@ -75,6 +75,9 @@ class InterfaceRedeTest extends TestCase
         $this->get("/redes/{$wifi->id}")->assertOk()->assertSee('02:97:00:00:00:02');
         $this->get('/equipamentos?search=02:97:00:00:00:02')->assertOk()->assertSee('02:97:00:00:00:01');
         $this->get("/equipamentos?rede_id={$wifi->id}")->assertOk()->assertSee('02:97:00:00:00:01');
+        // a lista mostra o IP e a rede de cada interface
+        $this->get('/equipamentos?search=02:97:00:00:00:02')->assertOk()
+            ->assertSee('Wi-Fi: 10.97.1.2')->assertSee($wifi->nome)->assertSee($cabeada->nome);
     }
 
     public function test_ip_e_mac_nao_se_repetem_entre_equipamentos_e_interfaces(): void

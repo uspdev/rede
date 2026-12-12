@@ -1,6 +1,11 @@
 @extends('main')
 
 @section('content')
+<style>
+    /* interfaces adicionais (ex.: Wi-Fi) nas colunas MAC, IP e Rede */
+    .eq-if { font-size: .8rem; color: #6c757d; margin-top: .2rem; padding-top: .2rem; border-top: 1px dashed #dee2e6; }
+    .eq-if code { font-size: .8rem; }
+</style>
 <div class="card">
     <div class="card-header bg-usp">
         <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
@@ -120,7 +125,7 @@
                                     <a href="{{ route('equipamentos.show', $equipamento) }}"><code>{{ $equipamento->macaddress }}</code></a>
                                     {{-- interfaces adicionais (ex.: Wi-Fi) --}}
                                     @foreach($equipamento->interfaces as $interface)
-                                        <br><small class="text-muted text-nowrap" title="Interface adicional{{ $interface->rede ? ' na rede ' . $interface->rede->nome : '' }}"><i class="fas fa-network-wired"></i> {{ $interface->nome ? $interface->nome . ':' : '' }} <code>{{ $interface->macaddress }}</code>{{ $interface->ip ? ' · ' . $interface->ip : '' }}</small>
+                                        <div class="eq-if text-nowrap" title="Interface adicional"><i class="fas fa-network-wired"></i> {{ $interface->rotulo }}: <code>{{ $interface->macaddress }}</code></div>
                                     @endforeach
                                 </td>
                                 <td>{{ $equipamento->patrimonio }}</td>
@@ -129,7 +134,12 @@
                                         @include('tipos-equipamento.badge', ['tipo' => $tipo])
                                     @endforeach
                                 </td>
-                                <td>{!! $equipamento->ip ? e($equipamento->ip) : '<span class="badge bg-secondary">desativado</span>' !!}</td>
+                                <td class="text-nowrap">
+                                    {!! $equipamento->ip ? e($equipamento->ip) : '<span class="badge bg-secondary">desativado</span>' !!}
+                                    @foreach($equipamento->interfaces as $interface)
+                                        <div class="eq-if" title="IP da interface {{ $interface->rotulo }}"><i class="fas fa-network-wired"></i> {{ $interface->rotulo }}: {{ $interface->ip ?: 'sem IP' }}</div>
+                                    @endforeach
+                                </td>
                                 <td>
                                     @if($equipamento->rede)
                                         @can('admin')
@@ -139,6 +149,22 @@
                                         @endcan
                                         <br><small class="text-muted">{{ $equipamento->rede->iprede }}/{{ $equipamento->rede->cidr }}</small>
                                     @endif
+                                    {{-- redes das interfaces adicionais (ex.: Wi-Fi) --}}
+                                    @foreach($equipamento->interfaces as $interface)
+                                        <div class="eq-if text-nowrap" title="Rede da interface {{ $interface->rotulo }}">
+                                            <i class="fas fa-network-wired"></i> {{ $interface->rotulo }}:
+                                            @if($interface->rede)
+                                                @can('admin')
+                                                    <a href="{{ route('redes.show', $interface->rede) }}">{{ $interface->rede->nome }}</a>
+                                                @else
+                                                    {{ $interface->rede->nome }}
+                                                @endcan
+                                                <span class="text-muted">{{ $interface->rede->iprede }}/{{ $interface->rede->cidr }}</span>
+                                            @else
+                                                sem rede
+                                            @endif
+                                        </div>
+                                    @endforeach
                                 </td>
                                 @php($sw = $equipamento->portaSwitch())
                                 <td>{{ $equipamento->predioOndeFica()?->nome ?? '—' }}</td>
