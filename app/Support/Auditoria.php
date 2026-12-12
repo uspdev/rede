@@ -18,6 +18,7 @@ class Auditoria
     /** Tipos de registro auditados: classe => [nome, ícone Font Awesome] */
     public const MODELOS = [
         Models\Equipamento::class => ['Equipamento', 'fa-desktop'],
+        Models\InterfaceRede::class => ['Interface de rede', 'fa-network-wired'],
         Models\TipoEquipamento::class => ['Tipo de equipamento', 'fa-tags'],
         Models\Rede::class => ['Rede', 'fa-sitemap'],
         Models\Ap::class => ['AP', 'fa-wifi'],
@@ -195,7 +196,7 @@ class Auditoria
                 $m instanceof Models\Sala => route('salas.show', $m),
                 $m instanceof Models\Planta => route('plantas.show', [$m->predio_id, $m]),
                 $m instanceof Models\PlantaPercurso => $m->planta ? route('plantas.show', [$m->planta->predio_id, $m->planta_id]) : null,
-                $m instanceof Models\File => $m->equipamento_id ? route('equipamentos.show', $m->equipamento_id) : null,
+                $m instanceof Models\File, $m instanceof Models\InterfaceRede => $m->equipamento_id ? route('equipamentos.show', $m->equipamento_id) : null,
                 $m instanceof Models\Config => route('config.index'),
                 default => null,
             };

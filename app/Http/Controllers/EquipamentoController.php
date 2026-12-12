@@ -20,7 +20,7 @@ class EquipamentoController extends Controller
      */
     private function busca(Request $request)
     {
-        $query = Equipamento::query()->with('rede', 'tipos');
+        $query = Equipamento::query()->with('rede', 'tipos', 'interfaces.rede');
 
         // administrador de rede só vê os equipamentos das redes dele
         if (!Gate::allows('admin')) {
@@ -33,12 +33,16 @@ class EquipamentoController extends Controller
                 foreach (['macaddress', 'patrimonio', 'descricao', 'local', 'ip'] as $campo) {
                     $q->orWhere($campo, 'like', $termo);
                 }
+                // MAC/IP de uma interface adicional (ex.: Wi-Fi) também encontra o equipamento
+                $q->orWhereHas('interfaces', fn ($i) => $i->where('macaddress', 'like', $termo)->orWhere('ip', 'like', $termo));
             });
         }
         // por padrão só os ativos; marcando "desativados", só os desativados
         $request->boolean('desativados') && Gate::allows('admin') ? $query->desativados() : $query->ativos();
         if (filled($request->rede_id)) {
-            $query->where('rede_id', $request->rede_id);
+            // na rede pela interface principal ou por uma adicional
+            $query->where(fn ($q) => $q->where('rede_id', $request->rede_id)
+                ->orWhereHas('interfaces', fn ($i) => $i->where('rede_id', $request->rede_id)));
         }
         if (filled($request->tipo_equipamento_id)) {
             $query->whereHas('tipos', fn ($q) => $q->whereKey($request->tipo_equipamento_id));
@@ -130,12 +134,14 @@ class EquipamentoController extends Controller
         return response()->streamDownload(function () use ($equipamentos) {
             $saida = fopen('php://output', 'w');
             fwrite($saida, "\xEF\xBB\xBF"); // BOM: acentos certos no Excel
-            fputcsv($saida, ['patrimonio', 'descricao', 'macaddress', 'local', 'ativo', 'ip', 'rede', 'tipos'], ';');
+            fputcsv($saida, ['patrimonio', 'descricao', 'macaddress', 'local', 'ativo', 'ip', 'rede', 'tipos', 'outras interfaces'], ';');
             foreach ($equipamentos as $e) {
                 fputcsv($saida, [
                     $e->patrimonio, $e->descricao, $e->macaddress, $e->local,
                     $e->ativo ? 'sim' : 'não', $e->ip, $e->rede?->nome,
                     $e->tipos->pluck('nome')->implode(', '),
+                    // "Wi-Fi 00:11:22:33:44:55 10.0.0.5 (Rede X) | ..."
+                    $e->interfaces->map(fn ($i) => trim("{$i->nome} {$i->macaddress} {$i->ip}" . ($i->rede ? " ({$i->rede->nome})" : '')))->implode(' | '),
                 ], ';');
             }
             fclose($saida);
@@ -185,8 +191,10 @@ class EquipamentoController extends Controller
     public function show(Equipamento $equipamento)
     {
         Gate::authorize('view', $equipamento);
-        $equipamento->load('rede', 'files', 'ap', 'tipos', 'patchPanel.rack.telecomRoom', 'patchPanel.rack.predio', 'switchLigado.rack');
-        return view('equipamentos.show', compact('equipamento'));
+        $equipamento->load('rede', 'files', 'ap', 'tipos', 'interfaces.rede', 'patchPanel.rack.telecomRoom', 'patchPanel.rack.predio', 'switchLigado.rack');
+        // redes para as interfaces adicionais (as mesmas que o usuário pode escolher no equipamento)
+        $redes = Gate::allows('update', $equipamento) ? $this->redesPermitidas() : collect();
+        return view('equipamentos.show', compact('equipamento', 'redes'));
     }
 
     public function edit(Equipamento $equipamento)
@@ -260,8 +268,7 @@ class EquipamentoController extends Controller
         $rede = Rede::findOrFail($request->integer('rede_id'));
         abort_unless(Gate::allows('admin') || in_array($rede->id, auth()->user()->idsRedesAdministradas(), true), 403);
 
-        $ocupados = $rede->equipamentos()->whereNotNull('ip')->pluck('ip')->all();
-        $ip = NetworkOps::nextIpAvailable($ocupados, $rede->iprede, (int) $rede->cidr, $rede->gateway);
+        $ip = NetworkOps::nextIpAvailable($rede->ipsOcupados(), $rede->iprede, (int) $rede->cidr, $rede->gateway);
 
         return response()->json([
             'ip' => $ip ?: null,
@@ -301,12 +308,17 @@ class EquipamentoController extends Controller
         if ($ip === $rede->gateway) {
             return $resposta(false, 'É o gateway da rede.');
         }
-        $ocupante = $rede->equipamentos()->where('ip', $ip)
-            ->when($request->filled('ignorar'), fn ($q) => $q->where('id', '!=', $request->integer('ignorar')))
-            ->first();
+        // "ignorar": equipamento em edição; "ignorar_interface": interface adicional em edição
+        $ocupante = $rede->ocupanteDoIp($ip,
+            $request->filled('ignorar') ? $request->integer('ignorar') : null,
+            $request->filled('ignorar_interface') ? $request->integer('ignorar_interface') : null);
         if ($ocupante) {
-            return $resposta(false, "Já está em uso por {$ocupante->rotulo}.", [
-                'ocupante' => ['rotulo' => $ocupante->rotulo, 'url' => route('equipamentos.show', $ocupante)],
+            $dono = $ocupante instanceof \App\Models\InterfaceRede ? $ocupante->equipamento : $ocupante;
+            $rotulo = $ocupante instanceof \App\Models\InterfaceRede
+                ? "{$dono->rotulo} (interface {$ocupante->rotulo} {$ocupante->macaddress})"
+                : $dono->rotulo;
+            return $resposta(false, "Já está em uso por {$rotulo}.", [
+                'ocupante' => ['rotulo' => $rotulo, 'url' => route('equipamentos.show', $dono)],
             ]);
         }
 

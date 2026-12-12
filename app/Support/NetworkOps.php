@@ -64,7 +64,7 @@ class NetworkOps
         if ($ip === $ipIgnorado) {
             return true;
         }
-        return !$rede->equipamentos()->where('ip', $ip)->exists();
+        return !$rede->ocupanteDoIp($ip);
     }
 
     /**
@@ -90,7 +90,7 @@ class NetworkOps
 
         if (is_null($ip)) {
             $ip = self::nextIpAvailable(
-                $rede->equipamentos()->whereNotNull('ip')->pluck('ip')->all(),
+                $rede->ipsOcupados(),
                 $rede->iprede, (int) $rede->cidr, $rede->gateway
             );
             return $ip === false
@@ -109,11 +109,11 @@ class NetworkOps
         return ['rede' => $redeId, 'ip' => $ip, 'danger' => ''];
     }
 
-    /** IPs ainda livres na rede (hosts - equipamentos - gateway). */
+    /** IPs ainda livres na rede (hosts - equipamentos - interfaces adicionais - gateway). */
     public static function numberAvailableIPs(Rede $rede): int
     {
         $hosts = max(0, 2 ** (32 - (int) $rede->cidr) - 2);
-        return $hosts - $rede->equipamentos()->count() - 1;
+        return $hosts - $rede->equipamentos()->count() - $rede->interfaces()->count() - 1;
     }
 
     /** Lista "a, b, c" separada por vírgula, sem espaços extras e sem itens vazios. */

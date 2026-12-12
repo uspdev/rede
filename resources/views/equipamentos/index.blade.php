@@ -116,7 +116,13 @@
                         @foreach($equipamentos as $equipamento)
                             <tr>
                                 <td><input type="checkbox" class="lote-ck" name="ids[]" value="{{ $equipamento->id }}" form="lote"></td>
-                                <td><a href="{{ route('equipamentos.show', $equipamento) }}"><code>{{ $equipamento->macaddress }}</code></a></td>
+                                <td>
+                                    <a href="{{ route('equipamentos.show', $equipamento) }}"><code>{{ $equipamento->macaddress }}</code></a>
+                                    {{-- interfaces adicionais (ex.: Wi-Fi) --}}
+                                    @foreach($equipamento->interfaces as $interface)
+                                        <br><small class="text-muted text-nowrap" title="Interface adicional{{ $interface->rede ? ' na rede ' . $interface->rede->nome : '' }}"><i class="fas fa-network-wired"></i> {{ $interface->nome ? $interface->nome . ':' : '' }} <code>{{ $interface->macaddress }}</code>{{ $interface->ip ? ' · ' . $interface->ip : '' }}</small>
+                                    @endforeach
+                                </td>
                                 <td>{{ $equipamento->patrimonio }}</td>
                                 <td>
                                     @foreach($equipamento->tipos as $tipo)

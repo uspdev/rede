@@ -87,6 +87,8 @@
     </div>
 </div>
 
+@include('equipamentos.partials.interfaces')
+
 <div class="card mt-3">
     <div class="card-header"><strong><i class="fas fa-paperclip"></i> Arquivos</strong></div>
     <div class="card-body">
@@ -131,5 +133,5 @@
     </div>
 </div>
 
-@include('partials.auditoria', ['model' => $equipamento])
+@include('partials.auditoria', ['model' => $equipamento, 'filhos' => [[\App\Models\InterfaceRede::class, 'equipamento_id']]])
 @endsection

@@ -102,6 +102,8 @@ class RedeController extends Controller
             'rede' => $rede->load('administradores', 'predios'),
             'usuarios' => User::orderBy('name')->get(['id', 'name', 'codpes']),
             'equipamentos' => $equipamentos,
+            // interfaces adicionais (ex.: Wi-Fi) de equipamentos com IP nesta rede
+            'interfaces' => $rede->interfaces()->with('equipamento')->get()->sortBy(fn ($i) => ip2long((string) $i->ip)),
             'disponiveis' => NetworkOps::numberAvailableIPs($rede),
         ]);
     }
@@ -132,6 +134,10 @@ class RedeController extends Controller
                 $equipamento->alocar(null, null);
                 $equipamento->save();
             }
+            foreach ($rede->interfaces as $interface) {
+                $interface->alocar(null, null);
+                $interface->save();
+            }
             $rede->delete();
         });
         session()->flash('alert-success', "Rede {$rede->nome} excluída. Os equipamentos dela ficaram sem rede.");
@@ -159,20 +165,23 @@ class RedeController extends Controller
         $origem = Rede::findOrFail($request->from);
         $destino = Rede::findOrFail($request->to);
         $equipamentos = $origem->equipamentos;
+        $interfaces = $origem->interfaces;   // interfaces adicionais (ex.: Wi-Fi) vão junto
+        $total = $equipamentos->count() + $interfaces->count();
 
-        if (NetworkOps::numberAvailableIPs($destino) < $equipamentos->count()) {
-            session()->flash('alert-danger', "A rede {$destino->nome} não tem IPs livres para os {$equipamentos->count()} equipamentos. Nada foi migrado.");
+        if (NetworkOps::numberAvailableIPs($destino) < $total) {
+            session()->flash('alert-danger', "A rede {$destino->nome} não tem IPs livres para os {$total} IPs (equipamentos e interfaces). Nada foi migrado.");
             return back()->withInput();
         }
 
-        DB::transaction(function () use ($equipamentos, $destino) {
-            foreach ($equipamentos as $equipamento) {
-                $equipamento->alocar($destino->id, null);
-                $equipamento->save();
+        DB::transaction(function () use ($equipamentos, $interfaces, $destino) {
+            foreach ($equipamentos->concat($interfaces) as $registro) {
+                $registro->alocar($destino->id, null);
+                $registro->save();
             }
         });
 
-        session()->flash('alert-success', "{$equipamentos->count()} equipamento(s) migrado(s) de {$origem->nome} para {$destino->nome}.");
+        $extra = $interfaces->count() ? " e {$interfaces->count()} interface(s) adicional(is)" : '';
+        session()->flash('alert-success', "{$equipamentos->count()} equipamento(s){$extra} migrado(s) de {$origem->nome} para {$destino->nome}.");
         return redirect()->route('redes.migrar');
     }
 }

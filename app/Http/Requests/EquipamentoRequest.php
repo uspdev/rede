@@ -35,7 +35,9 @@ class EquipamentoRequest extends FormRequest
             'patrimonio' => ['nullable', 'string', 'max:255', 'regex:/\d{3}\.\d{6}/'],
             // com "-" o dhcpd não sobe
             'macaddress' => ['required', 'regex:/^([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$/',
-                Rule::unique('equipamentos', 'macaddress')->ignore($equipamento?->id)],
+                Rule::unique('equipamentos', 'macaddress')->ignore($equipamento?->id),
+                // nem o MAC de uma interface adicional (de qualquer equipamento)
+                Rule::unique('interfaces', 'macaddress')],
             'descricao' => ['nullable', 'string'],
             'local' => ['nullable', 'string', 'max:255'],
             'ativo' => ['boolean'],

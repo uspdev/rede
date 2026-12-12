@@ -96,11 +96,11 @@
 
 <div class="card mt-3">
     <div class="card-header d-flex justify-content-between align-items-center">
-        <strong><i class="fas fa-desktop"></i> Equipamentos nesta rede ({{ $equipamentos->count() }})</strong>
+        <strong><i class="fas fa-desktop"></i> Equipamentos nesta rede ({{ $equipamentos->count() }}){!! $interfaces->isNotEmpty() ? ' <small class="text-muted">+ ' . $interfaces->count() . ' interface(s) adicional(is)</small>' : '' !!}</strong>
         <a href="{{ route('equipamentos.index', ['rede_id' => $rede->id]) }}" class="small">abrir na busca</a>
     </div>
     <div class="card-body p-0">
-        @if($equipamentos->isEmpty())
+        @if($equipamentos->isEmpty() && $interfaces->isEmpty())
             <p class="text-muted small m-3">Nenhum equipamento.</p>
         @else
             <div class="table-responsive">
@@ -109,10 +109,21 @@
                         <tr><th>IP</th><th>MAC address</th><th>Patrimônio</th><th>Local</th><th>Descrição</th></tr>
                     </thead>
                     <tbody>
-                        @foreach($equipamentos as $equipamento)
+                        @php
+                            // equipamentos (interface principal) e interfaces adicionais, juntos por IP: [registro com IP/MAC, equipamento, interface]
+                            $linhas = $equipamentos->map(fn ($e) => [$e, $e, null])
+                                ->concat($interfaces->map(fn ($i) => [$i, $i->equipamento, $i]))
+                                ->sortBy(fn ($l) => ip2long((string) $l[0]->ip));
+                        @endphp
+                        @foreach($linhas as [$linha, $equipamento, $interface])
                             <tr>
-                                <td>{{ $equipamento->ip }}</td>
-                                <td><a href="{{ route('equipamentos.show', $equipamento) }}"><code>{{ $equipamento->macaddress }}</code></a></td>
+                                <td>{{ $linha->ip }}</td>
+                                <td>
+                                    <a href="{{ route('equipamentos.show', $equipamento) }}"><code>{{ $linha->macaddress }}</code></a>
+                                    @if($interface)
+                                        <span class="badge bg-info text-dark" title="Interface adicional do equipamento {{ $equipamento->macaddress }}"><i class="fas fa-network-wired"></i> {{ $interface->rotulo }}</span>
+                                    @endif
+                                </td>
                                 <td>{{ $equipamento->patrimonio }}</td>
                                 <td>{{ $equipamento->local }}</td>
                                 <td class="small">{{ \Illuminate\Support\Str::limit($equipamento->descricao, 100) }}</td>

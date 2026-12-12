@@ -19,6 +19,7 @@ use App\Http\Controllers\LogController;
 use App\Http\Controllers\ApController;
 use App\Http\Controllers\PlantaWifiController;
 use App\Http\Controllers\EquipamentoController;
+use App\Http\Controllers\InterfaceRedeController;
 use App\Http\Controllers\FileController;
 use App\Http\Controllers\RedeController;
 use App\Http\Controllers\DhcpController;
@@ -225,6 +226,10 @@ Route::get('/equipamentos/{equipamento}/edit', [EquipamentoController::class, 'e
 Route::put('/equipamentos/{equipamento}', [EquipamentoController::class, 'update'])->name('equipamentos.update');
 Route::delete('/equipamentos/{equipamento}', [EquipamentoController::class, 'destroy'])->name('equipamentos.destroy');
 Route::put('/equipamentos/{equipamento}/desativar', [EquipamentoController::class, 'desativar'])->name('equipamentos.desativar');
+// Interfaces de rede adicionais (outros MACs do mesmo equipamento, ex.: Wi-Fi)
+Route::post('/equipamentos/{equipamento}/interfaces', [InterfaceRedeController::class, 'store'])->name('interfaces.store');
+Route::put('/interfaces/{interface}', [InterfaceRedeController::class, 'update'])->name('interfaces.update');
+Route::delete('/interfaces/{interface}', [InterfaceRedeController::class, 'destroy'])->name('interfaces.destroy');
 // Anexos dos equipamentos
 Route::post('/equipamentos/{equipamento}/files', [FileController::class, 'store'])->name('files.store');
 Route::get('/files/{file}', [FileController::class, 'show'])->name('files.show');

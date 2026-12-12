@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Models\Config;
 use App\Models\Equipamento;
+use App\Models\InterfaceRede;
 use App\Models\Rede;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
@@ -24,7 +25,7 @@ class DhcpConfig
     /** Data da última alteração em redes/equipamentos (vai no cabeçalho do dhcpd.conf) */
     public static function atualizadoEm(): string
     {
-        $datas = array_filter([Rede::max('updated_at'), Equipamento::max('updated_at')]);
+        $datas = array_filter([Rede::max('updated_at'), Equipamento::max('updated_at'), InterfaceRede::max('updated_at')]);
         return ($datas ? Carbon::parse(max($datas)) : now())->format('d/m/Y H:i:s');
     }
 
@@ -38,7 +39,11 @@ class DhcpConfig
     private static function redesPorSharedNetwork(): array
     {
         return Rede::where('active_dhcp', true)
-            ->with(['equipamentos' => fn ($q) => $q->ativos()->whereNotNull('ip')->orderBy('id')])
+            ->with([
+                'equipamentos' => fn ($q) => $q->ativos()->whereNotNull('ip')->orderBy('id'),
+                // interfaces adicionais (ex.: Wi-Fi) só de equipamento ativo
+                'interfaces' => fn ($q) => $q->whereNotNull('ip')->whereHas('equipamento', fn ($e) => $e->ativos())->orderBy('id'),
+            ])
             ->orderByRaw('vlan IS NULL')->orderBy('vlan')->orderBy('id')
             ->get()
             ->groupBy(fn (Rede $rede) => self::sharedNetwork($rede))
@@ -82,6 +87,12 @@ class DhcpConfig
                 $dhcp .= "    host equipamento{$equipamento->id} {\n"
                     . "       hardware ethernet {$equipamento->macaddress};\n"
                     . "       fixed-address {$equipamento->ip};\n"
+                    . "    }\n";
+            }
+            foreach ($rede->interfaces as $interface) {
+                $dhcp .= "    host interface{$interface->id} {\n"
+                    . "       hardware ethernet {$interface->macaddress};\n"
+                    . "       fixed-address {$interface->ip};\n"
                     . "    }\n";
             }
             $dhcp .= "  }\n";
@@ -134,7 +145,7 @@ class DhcpConfig
             'id' => (int) sprintf('%u', ip2long($rede->iprede)),
             'subnet' => "{$rede->iprede}/{$cidr}",
             'option-data' => $opcoes,
-            'reservations' => $rede->equipamentos
+            'reservations' => $rede->equipamentos->concat($rede->interfaces)
                 ->filter(fn ($e) => $e->macaddress && $e->ip)
                 ->map(fn ($e) => ['hw-address' => $e->macaddress, 'ip-address' => $e->ip])
                 ->values()->all(),

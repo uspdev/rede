@@ -30,6 +30,30 @@ class Rede extends Model implements \OwenIt\Auditing\Contracts\Auditable
         return $this->hasMany(Equipamento::class);
     }
 
+    /** Interfaces adicionais de equipamentos (ex.: Wi-Fi) que têm IP nesta rede */
+    public function interfaces()
+    {
+        return $this->hasMany(InterfaceRede::class);
+    }
+
+    /** IPs em uso na rede: dos equipamentos e das interfaces adicionais */
+    public function ipsOcupados(): array
+    {
+        return array_merge(
+            $this->equipamentos()->whereNotNull('ip')->pluck('ip')->all(),
+            $this->interfaces()->whereNotNull('ip')->pluck('ip')->all(),
+        );
+    }
+
+    /** Quem está com o IP na rede: o equipamento ou a interface adicional (com o equipamento) */
+    public function ocupanteDoIp(string $ip, ?int $ignorarEquipamento = null, ?int $ignorarInterface = null): Equipamento|InterfaceRede|null
+    {
+        return $this->equipamentos()->where('ip', $ip)
+                ->when($ignorarEquipamento, fn ($q) => $q->whereKeyNot($ignorarEquipamento))->first()
+            ?? $this->interfaces()->with('equipamento')->where('ip', $ip)
+                ->when($ignorarInterface, fn ($q) => $q->whereKeyNot($ignorarInterface))->first();
+    }
+
     /** Usuários (não admin) que administram os equipamentos desta rede */
     public function administradores()
     {

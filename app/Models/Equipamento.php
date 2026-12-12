@@ -43,6 +43,28 @@ class Equipamento extends Model implements \OwenIt\Auditing\Contracts\Auditable
                 $e->porta_switch = null;
             }
         });
+        // desativado: as interfaces adicionais também perdem IP e rede (saem do DHCP)
+        static::saved(function (Equipamento $e) {
+            if (!$e->ativo) {
+                $e->interfaces()->whereNotNull('ip')->get()->each(function (InterfaceRede $i) {
+                    $i->alocar(null, null);
+                    $i->save();
+                });
+            }
+        });
+    }
+
+    /** Interfaces de rede adicionais (outros MACs, ex.: Wi-Fi). A principal são os campos deste model. */
+    public function interfaces()
+    {
+        return $this->hasMany(InterfaceRede::class)->orderBy('id');
+    }
+
+    /** O MAC já é de outro equipamento ou de alguma interface adicional? */
+    public static function macEmUso(string $mac, ?int $ignorarEquipamento = null, ?int $ignorarInterface = null): bool
+    {
+        return static::where('macaddress', $mac)->when($ignorarEquipamento, fn ($q) => $q->whereKeyNot($ignorarEquipamento))->exists()
+            || InterfaceRede::where('macaddress', $mac)->when($ignorarInterface, fn ($q) => $q->whereKeyNot($ignorarInterface))->exists();
     }
 
     public function scopeAtivos($query)
