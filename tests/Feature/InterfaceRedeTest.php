@@ -100,6 +100,13 @@ class InterfaceRedeTest extends TestCase
         $this->assertSame(2, NetworkOps::numberAvailableIPs($rede));
         $this->getJson("/equipamentos/verificar-ip?rede_id={$rede->id}&ip=10.97.2.3")->assertJson(['livre' => false]);
         $this->getJson("/equipamentos/proximo-ip?rede_id={$rede->id}")->assertJson(['ip' => '10.97.2.5']);
+        // na edição da interface, o IP dela mesma conta como livre
+        $this->getJson("/equipamentos/verificar-ip?rede_id={$rede->id}&ip=10.97.2.3&ignorar_interface={$i->id}")->assertJson(['livre' => true]);
+        // a página traz os formulários com o script de MAC/IP; o de adicionar não leva o id de nenhuma interface
+        $this->get("/equipamentos/{$eq->id}")->assertOk()
+            ->assertSee('data-interface="' . $i->id . '"', false)
+            ->assertSee('data-interface=""', false)
+            ->assertSee('ignorar_interface', false);
 
         // editar mantendo o próprio IP; remover libera o IP
         $this->put("/interfaces/{$i->id}", ['nome' => 'Wi-Fi', 'macaddress' => '02:97:00:00:01:02', 'rede_id' => $rede->id, 'ip' => '10.97.2.3'])
